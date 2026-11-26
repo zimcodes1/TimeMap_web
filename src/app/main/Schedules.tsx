@@ -128,17 +128,17 @@ export default function SchedulesContainer() {
 	>([]);
 
 	// Base Data Queries
-	const { data: programsData = [] } = useQuery<Program[]>({
+	const { data: programsData = [], isLoading: programsLoading } = useQuery<Program[]>({
 		queryKey: ["programs", "list"],
 		queryFn: () => getPrograms(),
 	});
 
-	const { data: academicSessionsData = [] } = useQuery<AcademicSession[]>({
+	const { data: academicSessionsData = [], isLoading: sessionsConfigLoading } = useQuery<AcademicSession[]>({
 		queryKey: ["academic-sessions", "list", userSchoolId || "default"],
 		queryFn: () => getAcademicSessions(userSchoolId ? { school: userSchoolId } : undefined),
 	});
 
-	const { data: semestersData = [] } = useQuery<Semester[]>({
+	const { data: semestersData = [], isLoading: semestersLoading } = useQuery<Semester[]>({
 		queryKey: ["semesters", "list", userSchoolId || "default"],
 		queryFn: () => getSemesters(userSchoolId ? { school: userSchoolId } : undefined),
 	});
@@ -155,13 +155,13 @@ export default function SchedulesContainer() {
 		enabled: isSuperuser || isSchoolAdmin,
 	});
 
-	const { data: facultiesData = [] } = useQuery<Faculty[]>({
+	const { data: facultiesData = [], isLoading: facultiesLoading } = useQuery<Faculty[]>({
 		queryKey: ["faculties", "list"],
 		queryFn: getFacultiesList,
 		enabled: isSuperuser || isSchoolAdmin || isFacultyAdmin,
 	});
 
-	const { data: departmentsData = [] } = useQuery<Department[]>({
+	const { data: departmentsData = [], isLoading: departmentsLoading } = useQuery<Department[]>({
 		queryKey: ["departments", "list"],
 		queryFn: getDepartmentsList,
 		enabled: isSuperuser || isSchoolAdmin || isFacultyAdmin || isDeptAdmin,
@@ -429,6 +429,7 @@ export default function SchedulesContainer() {
 				level: selectedLevel || undefined,
 				entry_type: "lecture,event",
 			}),
+		enabled: Boolean(activeSemester?.id),
 	});
 
 	// Lecture Sessions Query (filtered by week date range, active semester, department, program, level)
@@ -462,8 +463,17 @@ export default function SchedulesContainer() {
 				end_date: weekRange.endStr,
 				entry_type: "lecture,event",
 			}),
+		enabled: Boolean(activeSemester?.id),
 	});
 
+	const isBootstrapLoading =
+		semestersLoading ||
+		sessionsConfigLoading ||
+		departmentsLoading ||
+		facultiesLoading ||
+		programsLoading;
+
+	const isScopeResolving = departmentsInView.length > 0 && !selectedDepartmentId;
 	const isRefetching = entriesRefetching || sessionsRefetching;
 
 	const hasPublishedTimetable = Boolean(
@@ -747,9 +757,10 @@ export default function SchedulesContainer() {
 		<>
 			<SchedulesView
 				entries={entriesData}
-				entriesLoading={entriesLoading || runsLoading}
+				entriesLoading={isBootstrapLoading || isScopeResolving || entriesLoading || runsLoading}
 				sessions={sessionsData}
-				sessionsLoading={sessionsLoading || runsLoading}
+				sessionsLoading={isBootstrapLoading || isScopeResolving || sessionsLoading || runsLoading}
+				isInitializing={isBootstrapLoading}
 				hasPublishedTimetable={hasPublishedTimetable}
 				publishedDiagnostics={publishedDiagnostics}
 				isRefetching={isRefetching}

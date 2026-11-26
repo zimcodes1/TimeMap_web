@@ -1,4 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
+import { TimetableDownloadMenu } from "@/components/schedules/TimetableDownloadMenu";
+import {
+	buildExamExportRows,
+	exportExamTimetableCsv,
+	exportExamTimetablePdf,
+} from "@/utils/timetableExport";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +15,7 @@ import {
 	CalendarOff,
 	CalendarDays,
 	BadgeX,
+	Loader2,
 } from "lucide-react";
 import type {
 	TimetableEntry,
@@ -33,6 +40,9 @@ import { Link } from "@tanstack/react-router";
 interface ExamsViewProps {
 	entries: TimetableEntry[] | undefined;
 	entriesLoading?: boolean;
+	isInitializing?: boolean;
+	effectivePeriodLoading?: boolean;
+	accessLoading?: boolean;
 	sessions: LectureSession[] | undefined;
 	sessionsLoading?: boolean;
 	examSittings: ExamSitting[] | undefined;
@@ -81,6 +91,9 @@ interface ExamsViewProps {
 
 export default function ExamsView({
 	entriesLoading = false,
+	isInitializing = false,
+	effectivePeriodLoading = false,
+	accessLoading = false,
 	isRefetching = false,
 	currentUser,
 	effectiveExamPeriod,
@@ -323,6 +336,61 @@ export default function ExamsView({
 		selectedProgramId,
 		currentUser,
 	]);
+
+	// ── Filter-aware exam events for export ──
+	const filteredExamEventsForExport = useMemo(() => {
+		if (activeTab === "timeline") {
+			return cohortEventsInScope.filter((event) => {
+				if (
+					selectedProgramId &&
+					selectedProgramId !== "ALL" &&
+					event.program_id != null &&
+					String(event.program_id) !== String(selectedProgramId)
+				) {
+					return false;
+				}
+				if (selectedLevel !== "ALL" && event.course_level !== selectedLevel) {
+					return false;
+				}
+				return true;
+			});
+		}
+		return adminMasterEvents;
+	}, [
+		activeTab,
+		cohortEventsInScope,
+		adminMasterEvents,
+		selectedProgramId,
+		selectedLevel,
+	]);
+
+	const exportTitle = `Examination Timetable – ${scopeTitle}`;
+	const exportSubtitle = [
+		activeSemester?.displayName || activeSemester?.name,
+		selectedLevel !== "ALL" ? `Level ${selectedLevel}` : null,
+		activeTab === "timeline" ? "Cohort Schedule" : "Master Schedule",
+	]
+		.filter(Boolean)
+		.join(" • ");
+
+	const handleExportPdf = useCallback(() => {
+		const rows = buildExamExportRows(filteredExamEventsForExport);
+		exportExamTimetablePdf({
+			rows,
+			title: exportTitle,
+			subtitle: exportSubtitle,
+		});
+	}, [filteredExamEventsForExport, exportTitle, exportSubtitle]);
+
+	const handleExportCsv = useCallback(() => {
+		const rows = buildExamExportRows(filteredExamEventsForExport);
+		exportExamTimetableCsv({
+			rows,
+			title: exportTitle,
+			subtitle: exportSubtitle,
+		});
+	}, [filteredExamEventsForExport, exportTitle, exportSubtitle]);
+
 	return (
 		<div className="space-y-6">
 			{/* Top Header */}
@@ -371,72 +439,107 @@ export default function ExamsView({
 							<span>{isRefetching ? "Refreshing..." : "Refresh"}</span>
 						</Button>
 					)}
+					{canViewOptimizedTimetable && (optimizedEvents.length > 0 || adminMasterEvents.length > 0) && (
+						<TimetableDownloadMenu
+							onExportPdf={handleExportPdf}
+							onExportCsv={handleExportCsv}
+							disabled={filteredExamEventsForExport.length === 0}
+						/>
+					)}
 				</div>
 			</div>
 
-			{/* Semester Warning (if no active semester at all) */}
-			{!activeSemester && (
-				<div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center gap-3">
-					<CalendarOff size={20} className="shrink-0 text-amber-500" />
-					<div className="text-xs">
-						<span className="font-bold">No active semester detected.</span>{" "}
-						Please configure and activate a semester in the Academic Calendar
-						page to enable examination management.
+			{/* Initial Bootstrap Loading Preloader */}
+			{isInitializing ? (
+				<div className="space-y-4">
+					<div className="h-16 rounded-2xl bg-surface border border-border animate-pulse" />
+					<div className="h-80 rounded-2xl bg-surface border border-border flex flex-col items-center justify-center gap-3 text-text-muted text-sm">
+						<Loader2 size={24} className="animate-spin text-primary" />
+						<span>Loading examination schedules and academic context...</span>
 					</div>
 				</div>
-			)}
-
-			{/* Context-aware Exam Period Banner Explainer */}
-			<ExamPeriodBanner
-				effectivePeriod={effectiveExamPeriod}
-				currentUser={currentUser}
-				onOpenSetSchoolExamPeriod={onOpenSetSchoolExamPeriod || (() => {})}
-				onOpenSetFacultyExamPeriod={onOpenSetFacultyExamPeriod || (() => {})}
-				hasPublishedTimetable={Boolean(
-					optimizedEvents.length > 0 ||
-					(optimizerDiagnostics && optimizerDiagnostics.scheduled != null && optimizerDiagnostics.scheduled > 0)
-				)}
-			/>
-
-			{activeSemester && (
+			) : (
 				<>
-					{/* Diagnostics Banner */}
-					<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl  border-border bg-surface p-5">
-						<div className="w-full flex flex-col justify-center items-center gap-5 text-sm text-text-muted">
-							{optimizerDiagnostics ? (
-								`${optimizerDiagnostics.scheduled || 0} scheduled · ${optimizerDiagnostics.unscheduled?.length || 0} need attention`
-							) : (
-								<>
-									<BadgeX size={20} />
-									<p>No optimizer run has been published for this scope</p>
-								</>
-							)}
-						</div>
-					</div>
-
-					{!!optimizerDiagnostics?.unscheduled?.length && (
-						<div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-							<div className="mb-2 font-semibold text-amber-600">
-								Courses needing attention
+					{/* Semester Warning (if no active semester at all) */}
+					{!activeSemester && (
+						<div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center gap-3">
+							<CalendarOff size={20} className="shrink-0 text-amber-500" />
+							<div className="text-xs">
+								<span className="font-bold">No active semester detected.</span>{" "}
+								Please configure and activate a semester in the Academic Calendar
+								page to enable examination management.
 							</div>
-							<ul className="space-y-1 text-xs text-text-muted">
-								{optimizerDiagnostics.unscheduled.map((item) => (
-									<li key={item.course_code}>
-										<span className="font-medium">{item.course_code}:</span>{" "}
-										{item.reason}
-									</li>
-								))}
-							</ul>
 						</div>
 					)}
 
-					{!canViewOptimizedTimetable ? (
-						<div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-text-muted">
-							Exam timetable access is limited to the assigned exam officer or
-							authorized scope administrator (department, faculty, or school
-							admin).
+					{/* Context-aware Exam Period Banner Explainer */}
+					{effectivePeriodLoading ? (
+						<div className="h-16 rounded-2xl bg-surface border border-border flex items-center justify-center gap-2 text-xs text-text-muted">
+							<Loader2 size={15} className="animate-spin text-primary" />
+							<span>Checking examination period configuration...</span>
 						</div>
 					) : (
+						<ExamPeriodBanner
+							effectivePeriod={effectiveExamPeriod}
+							currentUser={currentUser}
+							onOpenSetSchoolExamPeriod={onOpenSetSchoolExamPeriod || (() => {})}
+							onOpenSetFacultyExamPeriod={onOpenSetFacultyExamPeriod || (() => {})}
+							hasPublishedTimetable={Boolean(
+								optimizedEvents.length > 0 ||
+								(optimizerDiagnostics && optimizerDiagnostics.scheduled != null && optimizerDiagnostics.scheduled > 0)
+							)}
+						/>
+					)}
+
+					{activeSemester && (
+						<>
+							{/* Diagnostics Banner */}
+							<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-border bg-surface p-5">
+								<div className="w-full flex flex-col justify-center items-center gap-3 text-sm text-text-muted">
+									{entriesLoading && !optimizerDiagnostics ? (
+										<div className="flex items-center gap-2">
+											<Loader2 size={16} className="animate-spin text-primary" />
+											<span>Loading examination schedule diagnostics...</span>
+										</div>
+									) : optimizerDiagnostics ? (
+										`${optimizerDiagnostics.scheduled || 0} scheduled · ${optimizerDiagnostics.unscheduled?.length || 0} need attention`
+									) : (
+										<>
+											<BadgeX size={20} />
+											<p>No optimizer run has been published for this scope</p>
+										</>
+									)}
+								</div>
+							</div>
+
+							{!!optimizerDiagnostics?.unscheduled?.length && (
+								<div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+									<div className="mb-2 font-semibold text-amber-600">
+										Courses needing attention
+									</div>
+									<ul className="space-y-1 text-xs text-text-muted">
+										{optimizerDiagnostics.unscheduled.map((item) => (
+											<li key={item.course_code}>
+												<span className="font-medium">{item.course_code}:</span>{" "}
+												{item.reason}
+											</li>
+										))}
+									</ul>
+								</div>
+							)}
+
+							{accessLoading && !canViewOptimizedTimetable ? (
+								<div className="rounded-xl border border-border bg-surface p-10 flex flex-col items-center justify-center gap-3 text-sm text-text-muted">
+									<Loader2 size={20} className="animate-spin text-primary" />
+									<span>Verifying examination timetable access...</span>
+								</div>
+							) : !canViewOptimizedTimetable ? (
+								<div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-text-muted">
+									Exam timetable access is limited to the assigned exam officer or
+									authorized scope administrator (department, faculty, or school
+									admin).
+								</div>
+							) : (
 						<>
 							{/* View Mode Switcher: Master Schedule vs Cohort Timeline */}
 							<div className="flex justify-center">
@@ -566,6 +669,8 @@ export default function ExamsView({
 							)}
 						</>
 					)}
+				</>
+			)}
 				</>
 			)}
 

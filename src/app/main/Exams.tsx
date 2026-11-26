@@ -102,22 +102,22 @@ export default function ExamsContainer() {
 	const [currentWeek, setCurrentWeek] = useState<number>(1);
 
 	// Hierarchy Queries
-	const { data: facultiesData = [] } = useQuery<Faculty[]>({
+	const { data: facultiesData = [], isLoading: facultiesLoading } = useQuery<Faculty[]>({
 		queryKey: ["hierarchy", "faculties"],
 		queryFn: getFacultiesList,
 	});
 
-	const { data: departmentsData = [] } = useQuery<Department[]>({
+	const { data: departmentsData = [], isLoading: departmentsLoading } = useQuery<Department[]>({
 		queryKey: ["hierarchy", "departments"],
 		queryFn: getDepartmentsList,
 	});
 
-	const { data: programsData = [] } = useQuery<Program[]>({
+	const { data: programsData = [], isLoading: programsLoading } = useQuery<Program[]>({
 		queryKey: ["programs", "list"],
 		queryFn: () => getPrograms(),
 	});
 
-	const { data: semestersData = [] } = useQuery<Semester[]>({
+	const { data: semestersData = [], isLoading: semestersLoading } = useQuery<Semester[]>({
 		queryKey: ["semesters", "list"],
 		queryFn: () => getSemesters(),
 	});
@@ -246,7 +246,7 @@ export default function ExamsContainer() {
 	const effectiveTargetFaculty = selectedFacultyId || user?.facultyId;
 	const effectiveTargetDept = selectedDepartmentId !== "ALL" ? selectedDepartmentId : user?.departmentId;
 
-	const { data: effectiveExamPeriod } = useQuery<EffectiveExamPeriod>({
+	const { data: effectiveExamPeriod, isLoading: effectivePeriodLoading } = useQuery<EffectiveExamPeriod>({
 		queryKey: [
 			"scheduling",
 			"effective-exam-period",
@@ -609,11 +609,20 @@ export default function ExamsContainer() {
 	const currentFacultyObj =
 		facultiesData.find((f) => String(f.id) === String(selectedFacultyId)) || facultiesData[0];
 
+	const isBootstrapLoading =
+		semestersLoading || facultiesLoading || departmentsLoading || programsLoading;
+	const isAccessLoading = examAccessQuery.isLoading;
+	const isTimetableLoading =
+		optimizedTimetableQuery.isLoading || entriesLoading || isAccessLoading;
+
 	return (
 		<>
 			<ExamsView
 				entries={entriesData}
-				entriesLoading={entriesLoading}
+				entriesLoading={isTimetableLoading}
+				isInitializing={isBootstrapLoading}
+				effectivePeriodLoading={effectivePeriodLoading}
+				accessLoading={isAccessLoading}
 				sessions={sessionsData}
 				sessionsLoading={sessionsLoading}
 				examSittings={examSittingsData}

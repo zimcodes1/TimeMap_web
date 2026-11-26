@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { Link } from "@tanstack/react-router";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import {
 	ShieldCheck,
 	Lock,
 	Calendar,
+	Loader2,
 } from "lucide-react";
 import type {
 	TimetableEntry,
@@ -36,12 +37,19 @@ import {
 } from "@/components/schedules/generator/DepartmentLoopBar";
 import { FacultySubFilterBar } from "@/components/schedules/generator/FacultySubFilterBar";
 import { RunProgramLevelFilterBar } from "@/components/schedules/generator/RunProgramLevelFilterBar";
+import { TimetableDownloadMenu } from "@/components/schedules/TimetableDownloadMenu";
+import {
+	buildLectureExportRows,
+	exportLectureTimetableCsv,
+	exportLectureTimetablePdf,
+} from "@/utils/timetableExport";
 
 interface SchedulesViewProps {
 	entries: TimetableEntry[] | undefined;
 	entriesLoading?: boolean;
 	sessions: LectureSession[] | undefined;
 	sessionsLoading?: boolean;
+	isInitializing?: boolean;
 	isRefetching?: boolean;
 	// Scope Hierarchy
 	faculties?: Faculty[];
@@ -105,6 +113,7 @@ export default function SchedulesView({
 	entriesLoading = false,
 	sessions,
 	sessionsLoading = false,
+	isInitializing = false,
 	faculties = [],
 	selectedFacultyId = "",
 	onSelectFaculty,
@@ -170,6 +179,69 @@ export default function SchedulesView({
 			? `Department of ${activeDept.name}`
 			: "Department Timetable";
 
+	// ── Filter-aware entries for export (mirrors TimetableAcademicGrid logic) ──
+	const filteredEntriesForExport = useMemo(() => {
+		if (!entries) return [];
+		return entries.filter((entry) => {
+			const isEvent = entry.entryType === "event" || entry.type === "event";
+
+			// Level filter (events are visible to everyone)
+			if (
+				!isEvent &&
+				selectedLevel &&
+				entry.courseLevel &&
+				entry.courseLevel !== selectedLevel
+			) {
+				return false;
+			}
+
+			// Program filter (events are visible to everyone)
+			if (!isEvent && selectedProgramId && selectedProgramId !== "ALL") {
+				if (
+					entry.targetProgramId &&
+					String(entry.targetProgramId) !== String(selectedProgramId)
+				) {
+					return false;
+				}
+			}
+
+			// Search query filter
+			if (searchQuery.trim()) {
+				const q = searchQuery.toLowerCase();
+				const matchCode = entry.courseCode?.toLowerCase().includes(q);
+				const matchTitle = (entry.title || entry.courseTitle)
+					?.toLowerCase()
+					.includes(q);
+				const matchVenue = entry.venueName?.toLowerCase().includes(q);
+				const matchLecturer = entry.lecturerName?.toLowerCase().includes(q);
+				if (!matchCode && !matchTitle && !matchVenue && !matchLecturer) {
+					return false;
+				}
+			}
+
+			return true;
+		});
+	}, [entries, selectedProgramId, selectedLevel, searchQuery]);
+
+	const exportTitle = `Lecture Timetable – ${cohortDisplayName}`;
+	const exportSubtitle = [
+		selectedLevel ? `Level ${selectedLevel}` : null,
+		weekRange.rangeLabel,
+		activeSemester?.displayName || activeSemester?.name,
+	]
+		.filter(Boolean)
+		.join(" • ");
+
+	const handleExportPdf = useCallback(() => {
+		const rows = buildLectureExportRows(filteredEntriesForExport);
+		exportLectureTimetablePdf({ rows, title: exportTitle, subtitle: exportSubtitle });
+	}, [filteredEntriesForExport, exportTitle, exportSubtitle]);
+
+	const handleExportCsv = useCallback(() => {
+		const rows = buildLectureExportRows(filteredEntriesForExport);
+		exportLectureTimetableCsv({ rows, title: exportTitle, subtitle: exportSubtitle });
+	}, [filteredEntriesForExport, exportTitle, exportSubtitle]);
+
 	return (
 		<div className="space-y-6">
 			{/* Top Header */}
@@ -198,13 +270,17 @@ export default function SchedulesView({
 					)}
 
 					{canGenerate && (
-						!isSemesterConfigured ? (
+						isInitializing || !isSemesterConfigured ? (
 							<Button
 								variant="primary"
 								size="sm"
 								disabled
 								className="h-9 gap-1.5 text-xs opacity-50 cursor-not-allowed shadow-none"
-								title="Semester not configured - timetable generation locked"
+								title={
+									!isInitializing && !isSemesterConfigured
+										? "Semester not configured - timetable generation locked"
+										: undefined
+								}
 							>
 								<Sparkles size={14} />
 								<span>Generate Timetable</span>
@@ -227,14 +303,14 @@ export default function SchedulesView({
 						variant={canGenerate ? "outline" : "primary"}
 						size="sm"
 						onClick={() => onOpenScheduleEntry()}
-						disabled={!isSemesterConfigured}
+						disabled={isInitializing || !isSemesterConfigured}
 						className={
-							!isSemesterConfigured
+							isInitializing || !isSemesterConfigured
 								? "h-9 gap-1.5 text-xs opacity-50 cursor-not-allowed"
 								: "h-9 gap-1.5 text-xs cursor-pointer"
 						}
 						title={
-							!isSemesterConfigured
+							!isInitializing && !isSemesterConfigured
 								? "Semester not configured - lecture booking locked"
 								: undefined
 						}
@@ -248,14 +324,14 @@ export default function SchedulesView({
 							variant="outline"
 							size="sm"
 							onClick={onOpenScheduleEvent}
-							disabled={!isSemesterConfigured}
+							disabled={isInitializing || !isSemesterConfigured}
 							className={
-								!isSemesterConfigured
+								isInitializing || !isSemesterConfigured
 									? "h-9 gap-1.5 text-xs opacity-50 cursor-not-allowed"
 									: "h-9 gap-1.5 text-xs border-purple-500/40 text-purple-300 hover:bg-purple-500/10 cursor-pointer"
 							}
 							title={
-								!isSemesterConfigured
+								!isInitializing && !isSemesterConfigured
 									? "Semester not configured - event scheduling locked"
 									: undefined
 							}
@@ -264,111 +340,136 @@ export default function SchedulesView({
 							<span>Schedule Event</span>
 						</Button>
 					)}
+
+					{hasPublishedTimetable && (entries?.length ?? 0) > 0 && (
+						<TimetableDownloadMenu
+							onExportPdf={handleExportPdf}
+							onExportCsv={handleExportCsv}
+							disabled={filteredEntriesForExport.length === 0}
+						/>
+					)}
 				</div>
 			</div>
 
-			{/* Semester configuration banner */}
-			<SemesterNotConfiguredBanner
-				isSchoolAdmin={isSchoolAdmin}
-				currentAcademicSession={currentAcademicSession}
-				activeSemester={activeSemester}
-			/>
-
-			{/* 1. School Admin / Superuser Faculty Sub-Filter */}
-			{(isSchoolAdmin || isSuperuser) &&
-				faculties.length > 1 &&
-				onSelectFaculty && (
-					<FacultySubFilterBar
-						faculties={faculties}
-						selectedFacultyId={selectedFacultyId}
-						onSelectFaculty={onSelectFaculty}
-						schoolName={scopeLabel?.title}
-					/>
-				)}
-
-			{/* 2. Department Loop Navigation Bar */}
-			{departments.length > 0 ? (
-				<DepartmentLoopBar
-					departments={departments}
-					selectedDepartmentId={selectedDepartmentId}
-					onSelectDepartment={onSelectDepartment}
-					isDeptAdmin={isDeptAdmin}
-					adminLevel={isDeptAdmin ? "department" : undefined}
-				/>
-			) : (
-				<div className="p-6 text-center border border-dashed border-border rounded-2xl bg-surface-raised/30 space-y-2">
-					<Lock size={22} className="mx-auto text-text-muted" />
-					<div className="text-xs font-bold text-text-main">
-						No Accessible Departments in Scope
+			{/* Initial Bootstrap Loading Preloader */}
+			{isInitializing ? (
+				<div className="space-y-4">
+					<div className="h-14 rounded-2xl bg-surface border border-border animate-pulse" />
+					<div className="h-80 rounded-2xl bg-surface border border-border flex flex-col items-center justify-center gap-3 text-text-muted text-sm">
+						<Loader2 size={24} className="animate-spin text-primary" />
+						<span>Loading lecture schedules and academic context...</span>
 					</div>
-					<p className="text-[11px] text-text-muted max-w-md mx-auto">
-						{isDeptAdmin
-							? "You only have permission to view your assigned department."
-							: "No departments matching your active scope filter were found."}
-					</p>
 				</div>
-			)}
-
-			{/* 3. Program, Level & Search Filter Bar (strictly individual degree program) */}
-			{departments.length > 0 && (
-				<RunProgramLevelFilterBar
-					programs={departmentPrograms}
-					selectedProgramId={selectedProgramId}
-					onSelectProgram={onSelectProgram}
-					selectedLevel={selectedLevel}
-					onSelectLevel={onSelectLevel}
-					searchQuery={searchQuery}
-					onSearchChange={onSearchChange}
-					allowAllPrograms={false}
-				/>
-			)}
-
-			{!isSemesterConfigured ? (
-				<TimetableUnconfiguredPlaceholder
-					isSchoolAdmin={isSchoolAdmin}
-					hasSession={Boolean(currentAcademicSession)}
-					hasSemester={Boolean(activeSemester?.isActive)}
-				/>
 			) : (
 				<>
-					{/* Diagnostics Banner matching ExamsView */}
-					<TimetableDiagnosticsBanner
-						hasPublishedTimetable={hasPublishedTimetable}
-						scheduledCount={
-							publishedDiagnostics?.scheduled ?? entries?.length ?? 0
-						}
-						attentionCount={
-							publishedDiagnostics?.conflicts ??
-							conflictReport?.hard_conflicts_total ??
-							0
-						}
-						unscheduledItems={
-							Array.isArray(conflictReport?.unscheduled)
-								? conflictReport.unscheduled
-								: undefined
-						}
+					{/* Semester configuration banner */}
+					<SemesterNotConfiguredBanner
+						isSchoolAdmin={isSchoolAdmin}
+						currentAcademicSession={currentAcademicSession}
+						activeSemester={activeSemester}
 					/>
 
-					{/* Bold Top-Center Timetable Title */}
-					<TimetableTitle
-						programName={cohortDisplayName}
-						level={selectedLevel}
-						weekNumber={currentWeek}
-						totalWeeks={totalWeeks}
-						dateRangeLabel={weekRange.rangeLabel}
-						semesterName={activeSemester?.displayName || activeSemester?.name}
-						isCurrentWeek={isCurrentWeekActive}
-					/>
+					{/* 1. School Admin / Superuser Faculty Sub-Filter */}
+					{(isSchoolAdmin || isSuperuser) &&
+						faculties.length > 1 &&
+						onSelectFaculty && (
+							<FacultySubFilterBar
+								faculties={faculties}
+								selectedFacultyId={selectedFacultyId}
+								onSelectFaculty={onSelectFaculty}
+								schoolName={scopeLabel?.title}
+							/>
+						)}
 
-					{!hasPublishedTimetable ? (
-						<TimetableEmptyState
-							currentWeek={currentWeek}
-							weekRangeLabel={weekRange.rangeLabel}
-							canGenerate={canGenerate}
-							isSemesterConfigured={isSemesterConfigured}
-							onOpenScheduleEntry={() => onOpenScheduleEntry()}
+					{/* 2. Department Loop Navigation Bar */}
+					{departments.length > 0 ? (
+						<DepartmentLoopBar
+							departments={departments}
+							selectedDepartmentId={selectedDepartmentId}
+							onSelectDepartment={onSelectDepartment}
+							isDeptAdmin={isDeptAdmin}
+							adminLevel={isDeptAdmin ? "department" : undefined}
 						/>
 					) : (
+						<div className="p-6 text-center border border-dashed border-border rounded-2xl bg-surface-raised/30 space-y-2">
+							<Lock size={22} className="mx-auto text-text-muted" />
+							<div className="text-xs font-bold text-text-main">
+								No Accessible Departments in Scope
+							</div>
+							<p className="text-[11px] text-text-muted max-w-md mx-auto">
+								{isDeptAdmin
+									? "You only have permission to view your assigned department."
+									: "No departments matching your active scope filter were found."}
+							</p>
+						</div>
+					)}
+
+					{/* 3. Program, Level & Search Filter Bar (strictly individual degree program) */}
+					{departments.length > 0 && (
+						<RunProgramLevelFilterBar
+							programs={departmentPrograms}
+							selectedProgramId={selectedProgramId}
+							onSelectProgram={onSelectProgram}
+							selectedLevel={selectedLevel}
+							onSelectLevel={onSelectLevel}
+							searchQuery={searchQuery}
+							onSearchChange={onSearchChange}
+							allowAllPrograms={false}
+						/>
+					)}
+
+					{!isSemesterConfigured ? (
+						<TimetableUnconfiguredPlaceholder
+							isSchoolAdmin={isSchoolAdmin}
+							hasSession={Boolean(currentAcademicSession)}
+							hasSemester={Boolean(activeSemester?.isActive)}
+						/>
+					) : (
+						<>
+							{/* Diagnostics Banner matching ExamsView */}
+							<TimetableDiagnosticsBanner
+								hasPublishedTimetable={hasPublishedTimetable}
+								isLoading={entriesLoading}
+								scheduledCount={
+									publishedDiagnostics?.scheduled ?? entries?.length ?? 0
+								}
+								attentionCount={
+									publishedDiagnostics?.conflicts ??
+									conflictReport?.hard_conflicts_total ??
+									0
+								}
+								unscheduledItems={
+									Array.isArray(conflictReport?.unscheduled)
+										? conflictReport.unscheduled
+										: undefined
+								}
+							/>
+
+							{/* Bold Top-Center Timetable Title */}
+							<TimetableTitle
+								programName={cohortDisplayName}
+								level={selectedLevel}
+								weekNumber={currentWeek}
+								totalWeeks={totalWeeks}
+								dateRangeLabel={weekRange.rangeLabel}
+								semesterName={activeSemester?.displayName || activeSemester?.name}
+								isCurrentWeek={isCurrentWeekActive}
+							/>
+
+							{entriesLoading && !hasPublishedTimetable ? (
+								<div className="h-72 rounded-2xl bg-surface border border-border flex flex-col items-center justify-center gap-3 text-text-muted text-xs">
+									<Loader2 size={22} className="animate-spin text-primary" />
+									<span>Loading lecture timetable...</span>
+								</div>
+							) : !hasPublishedTimetable ? (
+								<TimetableEmptyState
+									currentWeek={currentWeek}
+									weekRangeLabel={weekRange.rangeLabel}
+									canGenerate={canGenerate}
+									isSemesterConfigured={isSemesterConfigured}
+									onOpenScheduleEntry={() => onOpenScheduleEntry()}
+								/>
+							) : (
 						<>
 							{/* Main Tabs: Grid View & List View */}
 							<div className="flex justify-center">
@@ -465,6 +566,8 @@ export default function SchedulesView({
 							/>
 						</>
 					)}
+				</>
+			)}
 				</>
 			)}
 		</div>
