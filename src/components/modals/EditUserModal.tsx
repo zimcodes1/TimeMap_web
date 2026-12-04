@@ -237,7 +237,7 @@ export default function EditUserModal({
 					role === "admin" && isLecturer
 						? (selectedAdminLevel === "department" ? scopeId : lecturerDepartmentId)
 						: undefined,
-				isExamOfficer: role === "admin" ? isExamOfficer : false,
+				isExamOfficer: role === "admin" || (role === "lecturer" && isDeptAdmin) ? isExamOfficer : false,
 				programId: role === "student" ? programId || undefined : undefined,
 				programName: role === "student" ? selectedProgram?.name : undefined,
 				level: role === "student" ? level : undefined,
@@ -497,6 +497,12 @@ export default function EditUserModal({
 									: undefined
 							}
 						/>
+						{role === "lecturer" && isDeptAdmin && (
+							<label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
+								<input type="checkbox" checked={isExamOfficer} onChange={(e) => setIsExamOfficer(e.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-500" />
+								<span className="text-xs text-text-main"><strong>Department Exam Officer</strong><span className="mt-0.5 block text-text-muted">Only one staff member can hold this position. Designating this person replaces the current officer.</span></span>
+							</label>
+						)}
 					</div>
 				)}
 

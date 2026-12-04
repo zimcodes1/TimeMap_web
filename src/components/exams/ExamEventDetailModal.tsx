@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
@@ -11,22 +12,84 @@ import {
 	Building2,
 	Info,
 	CheckCircle2,
+	Pencil,
+	Ban,
 } from "lucide-react";
-import type { OptimizedExamEvent } from "@/api/main/examOptimizerAPI";
+import { Input } from "@/components/ui/input";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { cancelExamEvent, shiftExamEvent, type OptimizedExamEvent } from "@/api/main/examOptimizerAPI";
 import { formatTime5 } from "@/utils/examTimeframeGrouping";
 
 interface ExamEventDetailModalProps {
 	isOpen: boolean;
 	onClose: () => void;
 	event: OptimizedExamEvent | null;
+	canManage?: boolean;
+	runId?: string | number | null;
 }
 
 export function ExamEventDetailModal({
 	isOpen,
 	onClose,
 	event,
+	canManage = false,
+	runId,
 }: ExamEventDetailModalProps) {
+	const queryClient = useQueryClient();
+	const [shiftOpen, setShiftOpen] = useState(false);
+	const [cancelOpen, setCancelOpen] = useState(false);
+	const [newDate, setNewDate] = useState("");
+	const [newStart, setNewStart] = useState("");
+	const [newEnd, setNewEnd] = useState("");
+	const [reason, setReason] = useState("");
+	const [actionLoading, setActionLoading] = useState(false);
+	const today = useMemo(() => {
+		const now = new Date();
+		return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+	}, []);
+	useEffect(() => {
+		if (event) {
+			setNewDate(event.date);
+			setNewStart(event.start_time.slice(0, 5));
+			setNewEnd(event.end_time.slice(0, 5));
+			setReason("");
+		}
+	}, [event]);
 	if (!event) return null;
+	const originalDate = event.original_date || event.date;
+	const canAct = canManage && Boolean(runId) && event.status !== "cancelled";
+	const completeAction = async () => {
+		await queryClient.invalidateQueries({ queryKey: ["scheduling", "exam-optimizer"] });
+		await queryClient.invalidateQueries({ queryKey: ["scheduling", "exam-optimizer-access"] });
+		await queryClient.invalidateQueries({ queryKey: ["exam-optimizer-run"] });
+		await queryClient.invalidateQueries({ queryKey: ["exam-optimizer-runs"] });
+		setShiftOpen(false);
+		setCancelOpen(false);
+		onClose();
+	};
+	const submitShift = async () => {
+		if (!runId || newDate < today || newStart >= newEnd) return;
+		setActionLoading(true);
+		try {
+			await shiftExamEvent(runId, { course_id: event.course_id, original_date: originalDate, new_date: newDate, new_start_time: newStart, new_end_time: newEnd, reason });
+			toast.success("Exam shifted successfully.");
+			await completeAction();
+		} catch (error: any) {
+			toast.error(error?.response?.data?.detail || "Could not shift this exam.");
+		} finally { setActionLoading(false); }
+	};
+	const submitCancel = async () => {
+		if (!runId) return;
+		setActionLoading(true);
+		try {
+			await cancelExamEvent(runId, { course_id: event.course_id, original_date: originalDate, reason });
+			toast.success("Exam cancelled successfully.");
+			await completeAction();
+		} catch (error: any) {
+			toast.error(error?.response?.data?.detail || "Could not cancel this exam.");
+		} finally { setActionLoading(false); }
+	};
 
 	const examTypeBadgeVariant =
 		event.exam_type === "cbt"
@@ -55,6 +118,7 @@ export function ExamEventDetailModal({
 		.replace(/\.0$/, "");
 
 	return (
+		<>
 		<Modal
 			isOpen={isOpen}
 			onClose={onClose}
@@ -88,13 +152,18 @@ export function ExamEventDetailModal({
 				</div>
 			}
 			footer={
-				<Button variant="outline" size="sm" onClick={onClose} className="px-5">
-					Close
-				</Button>
+				<div className="flex w-full items-center justify-between gap-2">
+					{canAct ? <div className="flex gap-2">
+						<Button variant="outline" size="sm" onClick={() => setShiftOpen(true)}><Pencil size={14} className="mr-1.5" />Shift</Button>
+						<Button variant="danger" size="sm" onClick={() => setCancelOpen(true)}><Ban size={14} className="mr-1.5" />Cancel exam</Button>
+					</div> : <span />}
+					<Button variant="outline" size="sm" onClick={onClose} className="px-5">Close</Button>
+				</div>
 			}
 		>
 			<div className="space-y-5 py-1">
 				{/* Schedule & Timing Card */}
+				{event.status && event.status !== "scheduled" && <Badge variant={event.status === "cancelled" ? "danger" : "warning"} className="capitalize">{event.status}</Badge>}
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-surface-raised border border-border">
 					<div className="flex items-start gap-2.5">
 						<Calendar size={16} className="text-primary mt-0.5 shrink-0" />
@@ -243,5 +312,16 @@ export function ExamEventDetailModal({
 				)}
 			</div>
 		</Modal>
+		<Modal isOpen={shiftOpen} onClose={() => setShiftOpen(false)} title="Shift exam" description={`Reschedule ${event.course_code}. Existing venues will remain unchanged.`} footer={<><Button variant="outline" onClick={() => setShiftOpen(false)}>Back</Button><Button variant="primary" onClick={submitShift} disabled={actionLoading || newDate < today || newStart >= newEnd}>{actionLoading ? "Shifting…" : "Confirm shift"}</Button></>}>
+			<div className="space-y-3">
+				<div className="grid grid-cols-3 gap-3"><Input label="New date" type="date" min={today} value={newDate} onChange={(e) => setNewDate(e.target.value)} /><Input label="Start time" type="time" value={newStart} onChange={(e) => setNewStart(e.target.value)} /><Input label="End time" type="time" value={newEnd} onChange={(e) => setNewEnd(e.target.value)} /></div>
+				<Input label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this exam being shifted?" />
+				{newDate < today && <p className="text-xs text-danger">Choose today or a future date.</p>}{newStart >= newEnd && <p className="text-xs text-danger">End time must be after start time.</p>}
+			</div>
+		</Modal>
+		<Modal isOpen={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel exam?" description={`This will cancel ${event.course_code} on ${event.date}. Affected users will be notified.`} footer={<><Button variant="outline" onClick={() => setCancelOpen(false)}>Keep exam</Button><Button variant="danger" onClick={submitCancel} disabled={actionLoading}>{actionLoading ? "Cancelling…" : "Confirm cancellation"}</Button></>}>
+			<Input label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this exam being cancelled?" />
+		</Modal>
+		</>
 	);
 }

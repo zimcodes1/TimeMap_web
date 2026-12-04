@@ -12,6 +12,8 @@ export interface OptimizedExamEvent {
 	exam_type: "written" | "cbt" | "lab_practical";
 	student_count: number;
 	date: string;
+	original_date?: string;
+	status?: "scheduled" | "shifted" | "cancelled";
 	start_time: string;
 	end_time: string;
 	duration_minutes: number;
@@ -20,6 +22,21 @@ export interface OptimizedExamEvent {
 	joined_courses: string[];
 	joined_session_id?: string;
 	explanation: string;
+}
+
+export async function shiftExamEvent(runId: string | number, payload: {
+	course_id: number; original_date: string; new_date: string;
+	new_start_time: string; new_end_time: string; reason?: string;
+}) {
+	const { data } = await apiClient.post(`/scheduling/exam-optimizer/runs/${runId}/shift-exam/`, payload);
+	return data;
+}
+
+export async function cancelExamEvent(runId: string | number, payload: {
+	course_id: number; original_date: string; reason?: string;
+}) {
+	const { data } = await apiClient.post(`/scheduling/exam-optimizer/runs/${runId}/cancel-exam/`, payload);
+	return data;
 }
 
 export interface ExamOptimizerResult {

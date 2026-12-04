@@ -105,13 +105,8 @@ export default function ExamOptimizerRunInspection() {
 				}
 			: null;
 
-	// Determine management rights: access.can_optimize or admin role
-	const canManage = Boolean(
-		access?.can_optimize ||
-			currentUser?.role === "admin" ||
-			currentUser?.adminLevel === "school" ||
-			currentUser?.adminLevel === "system",
-	);
+	// Use the same scoped permission enforced by the backend mutation endpoints.
+	const canManage = Boolean(access?.can_optimize);
 
 	// 4. Mutations: Approve and Publish
 	const approveMutation = useMutation({

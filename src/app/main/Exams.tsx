@@ -654,6 +654,7 @@ export default function ExamsContainer() {
 				optimizerDiagnostics={optimizedTimetableQuery.data?.diagnostics}
 				canViewOptimizedTimetable={isSchoolAdmin || Boolean(examAccessQuery.data?.can_view)}
 				canOptimize={isSchoolAdmin || Boolean(examAccessQuery.data?.can_optimize)}
+				optimizedRunId={optimizedTimetableQuery.data?.run_id}
 				onManualRefresh={handleManualRefresh}
 				onOpenCreateExamEntry={handleOpenCreateExamEntry}
 				onOpenExamSitting={() => setIsExamSittingOpen(true)}
