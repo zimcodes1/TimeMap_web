@@ -352,6 +352,25 @@ export default function UsersContainer() {
 				onEditUser={(u) => setEditingUser(u)}
 				onOpenResetPassword={(u) => setSelectedUserForReset(u)}
 				onToggleStatusTrigger={(u) => setToggleStatusTarget(u)}
+				onToggleFacultyExamOfficer={async (u) => {
+					try {
+						const nextVal = !u.isExamOfficer;
+						await updateLecturerAPI(u.id, { is_exam_officer: nextVal });
+						toast.success(
+							nextVal
+								? `${u.name} designated as Faculty Exam Officer.`
+								: `${u.name} removed from Faculty Exam Officer role.`,
+						);
+						queryClient.invalidateQueries({ queryKey: ["auth", "lecturers"] });
+						queryClient.invalidateQueries({ queryKey: ["auth", "admins"] });
+					} catch (err: any) {
+						toast.error(
+							err?.response?.data?.is_exam_officer?.[0] ||
+							err?.response?.data?.detail ||
+							"Could not update Faculty Exam Officer designation.",
+						);
+					}
+				}}
 				onBulkToggleStatus={handleBulkToggleStatus}
 				onBulkResetPassword={handleBulkResetPassword}
 			/>

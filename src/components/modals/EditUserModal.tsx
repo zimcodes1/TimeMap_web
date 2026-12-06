@@ -262,7 +262,10 @@ export default function EditUserModal({
 	];
 
 	const adminLevelSelectOptions = isFacultyAdmin
-		? [{ value: "department", label: "Department Admin" }]
+		? [
+				{ value: "department", label: "Department Admin" },
+				{ value: "faculty", label: "Faculty Exam Officer" },
+			]
 		: isSchoolAdmin
 			? [{ value: "faculty", label: "Faculty Admin" }]
 			: adminLevel === "university"
@@ -396,7 +399,9 @@ export default function EditUserModal({
 				{/* Admin Officer Specialization & Dual Role Section */}
 				{role === "admin" && (
 					<div className="p-3.5 rounded-xl bg-surface-raised border border-border/60 space-y-3.5">
-						{/* Exam Officer Designation */}
+						{/* Exam Officer Designation (Faculty Admin can only designate at faculty level) */}
+						{!(isFacultyAdmin && selectedAdminLevel !== "faculty") && (
+						<>
 						<div className="flex items-start gap-3">
 							<input
 								type="checkbox"
@@ -427,6 +432,8 @@ export default function EditUserModal({
 						</div>
 
 						<div className="border-t border-border/40" />
+						</>
+						)}
 
 						{/* Dual Role: Also a Lecturer? */}
 						<div className="space-y-2.5">

@@ -284,12 +284,17 @@ export default function DashboardContainer() {
 		queryFn: getDashboardStatCards,
 	});
 
-	// Exam Analytics Query (for Exam Officers)
+	const hasDualExamAccess =
+		!isExamOfficer &&
+		!currentUser?.hasScopeExamOfficer &&
+		(isDeptAdmin || isFacultyAdmin || isSchoolAdmin);
+
+	// Exam Analytics Query (for Exam Officers and dual-role fallback admins)
 	const { data: examAnalytics, isLoading: examAnalyticsLoading } = useQuery({
 		queryKey: ["analytics", "exam-analytics", activeSemester?.id],
 		queryFn: () =>
 			getExamAnalytics(activeSemester?.id ? String(activeSemester.id) : undefined),
-		enabled: isExamOfficer,
+		enabled: isExamOfficer || hasDualExamAccess,
 	});
 
 	const handleResetFilters = () => {

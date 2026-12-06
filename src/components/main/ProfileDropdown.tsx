@@ -21,6 +21,11 @@ import type { User } from "@/types";
 function getAccessLevelLabel(user: User | null): string {
   if (!user) return "User";
   if (user.role === "admin") {
+    if (user.isExamOfficer) {
+      if (user.adminLevel === "department") return "Department Exam Officer";
+      if (user.adminLevel === "faculty") return "Faculty Exam Officer";
+      return "Exam Officer";
+    }
     switch (user.adminLevel) {
       case "department":
         return "Department Admin";
@@ -190,7 +195,14 @@ export default function ProfileDropdown() {
 
               {/* Badges & Identity info */}
               <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-border/60">
-                <Badge variant="primary" className="text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary border-primary/20">
+                <Badge
+                  variant="primary"
+                  className={
+                    user?.isExamOfficer
+                      ? "text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-500 border-amber-500/30"
+                      : "text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary border-primary/20"
+                  }
+                >
                   {accessLevel}
                 </Badge>
                 {(user?.staffId || user?.identifier) && (

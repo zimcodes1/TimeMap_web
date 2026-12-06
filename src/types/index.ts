@@ -32,6 +32,7 @@ export interface User {
   lecturerDepartmentName?: string;
   isExamOfficer?: boolean;
   hasScopeExamOfficer?: boolean;
+  isDepartmentAdmin?: boolean;
 }
 
 export interface School {

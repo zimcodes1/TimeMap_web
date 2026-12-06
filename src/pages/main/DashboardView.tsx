@@ -107,24 +107,6 @@ export default function DashboardView({
 		countsLoading ||
 		(isExamOfficer && examAnalyticsLoading);
 
-	const [dashboardTab, setDashboardTab] = useState<"academic" | "exams">(
-		"academic",
-	);
-
-	const dashboardTabs: TabItem<"academic" | "exams">[] = [
-		{
-			id: "academic",
-			label: "Academic Overview",
-			icon: LayoutDashboard,
-		},
-		{
-			id: "exams",
-			label: "Exam Operations",
-			icon: GraduationCap,
-			badgeVariant: "warning",
-		},
-	];
-
 	const pieData = [
 		{
 			name: "Approved",
@@ -148,6 +130,31 @@ export default function DashboardView({
 	);
 
 	const { user } = useAuth();
+	const hasDualExamAccess =
+		!isExamOfficer &&
+		!user?.hasScopeExamOfficer &&
+		(adminLevel === "department" ||
+			adminLevel === "faculty" ||
+			adminLevel === "school");
+
+	const [dashboardTab, setDashboardTab] = useState<"academic" | "exams">(
+		"academic",
+	);
+
+	const dashboardTabs: TabItem<"academic" | "exams">[] = [
+		{
+			id: "academic",
+			label: "Academic Overview",
+			icon: LayoutDashboard,
+		},
+		{
+			id: "exams",
+			label: "Exam Operations",
+			icon: GraduationCap,
+			badgeVariant: "warning",
+		},
+	];
+
 	const adminScopeLabel =
 		adminLevel === "school"
 			? "School Admin"
@@ -167,22 +174,37 @@ export default function DashboardView({
 					<div className="flex items-center gap-2.5">
 						<Text variant="h3" weight="bold" className="text-text-main">
 							{isExamOfficer
-								? "Dashboard & Operations Overview"
+								? "Exam Operations Dashboard"
 								: "Dashboard & Academic Overview"}
 						</Text>
-						<Badge
-							variant="outline"
-							className="text-xs font-semibold border-primary/40 text-primary bg-primary/10"
-						>
-							{adminScopeLabel}
-						</Badge>
-						{isExamOfficer && (
+						{isExamOfficer ? (
 							<Badge
 								variant="outline"
 								className="text-xs font-semibold border-amber-500/40 text-amber-500 bg-amber-500/10"
 							>
-								Exam Officer
+								{adminLevel === "faculty"
+									? "Faculty Exam Officer"
+									: adminLevel === "department"
+										? "Department Exam Officer"
+										: "Exam Officer"}
 							</Badge>
+						) : (
+							<>
+								<Badge
+									variant="outline"
+									className="text-xs font-semibold border-primary/40 text-primary bg-primary/10"
+								>
+									{adminScopeLabel}
+								</Badge>
+								{hasDualExamAccess && (
+									<Badge
+										variant="outline"
+										className="text-xs font-semibold border-amber-500/40 text-amber-500 bg-amber-500/10"
+									>
+										Exam Officer
+									</Badge>
+								)}
+							</>
 						)}
 					</div>
 					<Text variant="body-sm" color="muted">
@@ -220,8 +242,8 @@ export default function DashboardView({
 				</div>
 			</div>
 
-			{/* Role-Based Summary Metrics Cards */}
-			{roleStatCardsLoading || (roleStatCards && roleStatCards.length > 0) ? (
+			{/* Role-Based Summary Metrics Cards (non-exam admins only; Exam Officers see Exam Operations stats below) */}
+			{!isExamOfficer && (roleStatCardsLoading || (roleStatCards && roleStatCards.length > 0) ? (
 				<RoleBasedStatCards
 					cards={roleStatCards}
 					isLoading={roleStatCardsLoading}
@@ -329,10 +351,10 @@ export default function DashboardView({
 						)}
 					</Card>
 				</div>
-			)}
+			))}
 
-			{/* Multi-role View Switcher for Exam Officers */}
-			{isExamOfficer && (
+			{/* Role-Based View Switcher for Dual-Role Admins (no dedicated exam officer assigned yet) */}
+			{hasDualExamAccess && (
 				<div className="pt-1">
 					<TabSwitcher
 						tabs={dashboardTabs}
@@ -342,7 +364,7 @@ export default function DashboardView({
 				</div>
 			)}
 
-			{isExamOfficer && dashboardTab === "exams" ? (
+			{isExamOfficer || (hasDualExamAccess && dashboardTab === "exams") ? (
 				<ExamOfficerDashboardSection
 					examAnalytics={examAnalytics}
 					isLoading={examAnalyticsLoading}

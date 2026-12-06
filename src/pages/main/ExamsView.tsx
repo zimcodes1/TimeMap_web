@@ -87,6 +87,7 @@ interface ExamsViewProps {
 	};
 	canViewOptimizedTimetable: boolean;
 	canOptimize: boolean;
+	canManageEvents?: boolean;
 	optimizedRunId?: string | number | null;
 }
 
@@ -125,6 +126,7 @@ export default function ExamsView({
 	optimizerDiagnostics,
 	canViewOptimizedTimetable,
 	canOptimize,
+	canManageEvents = false,
 	optimizedRunId,
 }: ExamsViewProps) {
 	// Active display view: Master Schedule (date rows + clustered timeframes) vs Cohort Timeline (horizontal continuous ruler)
@@ -681,8 +683,8 @@ export default function ExamsView({
 				isOpen={Boolean(selectedModalEvent)}
 				onClose={() => setSelectedModalEvent(null)}
 				event={selectedModalEvent}
-				canManage={canOptimize}
-				runId={optimizedRunId}
+				canManage={canManageEvents || canOptimize}
+				runId={selectedModalEvent?.run_id ?? optimizedRunId}
 			/>
 		</div>
 	);

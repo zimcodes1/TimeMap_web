@@ -293,6 +293,17 @@ export const ExamMasterScheduleView: React.FC<ExamMasterScheduleViewProps> = ({
 
 													const isShifted = event.status === "shifted";
 													const isCancelled = event.status === "cancelled";
+													const now = new Date();
+													const todayDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+													const currentTimeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:00`;
+													const isPastExam =
+														Boolean(event.date) &&
+														(event.date < todayDateStr ||
+															(event.date === todayDateStr &&
+																Boolean(
+																	event.end_time &&
+																	event.end_time.slice(0, 8) < currentTimeStr,
+																)));
 
 													return (
 														<div
@@ -303,7 +314,9 @@ export const ExamMasterScheduleView: React.FC<ExamMasterScheduleViewProps> = ({
 																	? "opacity-60 bg-red-500/5 hover:bg-red-500/10"
 																	: isShifted
 																		? "bg-amber-500/5 hover:bg-amber-500/10"
-																		: "hover:bg-surface-raised/60"
+																		: isPastExam
+																			? "opacity-75 bg-surface-raised/30 hover:bg-surface-raised/50"
+																			: "hover:bg-surface-raised/60"
 															}`}
 														>
 															{/* Course & Timing Info */}
@@ -317,10 +330,10 @@ export const ExamMasterScheduleView: React.FC<ExamMasterScheduleViewProps> = ({
 
 																<div className="space-y-0.5">
 																	<div className="flex items-center gap-2 flex-wrap">
-																		<span className={`font-bold text-xs font-mono text-text-main group-hover:text-primary transition-colors ${isCancelled ? "line-through text-red-400" : ""}`}>
+																		<span className={`font-bold text-xs font-mono text-text-main group-hover:text-primary transition-colors ${isCancelled ? "line-through text-red-400" : isPastExam ? "text-text-muted" : ""}`}>
 																			{event.course_code}
 																		</span>
-																		<span className={`text-xs font-semibold text-text-main line-clamp-1 ${isCancelled ? "line-through text-text-muted" : ""}`}>
+																		<span className={`text-xs font-semibold text-text-main line-clamp-1 ${isCancelled ? "line-through text-text-muted" : isPastExam ? "text-text-muted" : ""}`}>
 																			{event.course_title}
 																		</span>
 																		{isShifted && (
@@ -331,6 +344,11 @@ export const ExamMasterScheduleView: React.FC<ExamMasterScheduleViewProps> = ({
 																		{isCancelled && (
 																			<span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-red-500/15 text-red-400 border-red-500/30">
 																				Cancelled
+																			</span>
+																		)}
+																		{!isCancelled && isPastExam && (
+																			<span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-surface-raised text-text-muted border-border">
+																				Past
 																			</span>
 																		)}
 																	</div>

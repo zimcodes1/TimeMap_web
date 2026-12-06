@@ -17,6 +17,7 @@ export interface CreateLecturerPayload {
   department: number | string;
   email?: string;
   is_exam_officer?: boolean;
+  is_department_admin?: boolean;
 }
 
 export interface CreateAdminPayload {
@@ -65,6 +66,7 @@ interface RawLecturerProfile {
   department_id?: number | string;
   email?: string;
   is_exam_officer?: boolean;
+  is_department_admin?: boolean;
 }
 
 interface RawAdminProfile {
@@ -130,6 +132,7 @@ export function mapRawLecturerToUser(raw: RawLecturerProfile): User {
     departmentName: deptName,
     staffId: raw.staff_id,
 		isExamOfficer: Boolean(raw.is_exam_officer),
+    isDepartmentAdmin: Boolean(raw.is_department_admin),
     isActive: raw.user?.is_active ?? true,
     requiresPasswordReset: raw.user?.requires_password_reset ?? true,
   };

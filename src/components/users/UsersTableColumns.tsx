@@ -7,19 +7,50 @@ import { getAdminLevelRank } from "@/lib/scopeUtils";
 
 interface ActionGuardProps {
 	user: User;
+	activeTab: UserRole;
+	isFacultyAdmin?: boolean;
 	loggedInRank: number;
 	onEditUser: (user: User) => void;
 	onOpenResetPassword: (user: User) => void;
 	onToggleStatusTrigger: (user: User) => void;
+	onToggleFacultyExamOfficer?: (user: User) => void;
 }
 
 function ActionGuard({
 	user,
+	activeTab,
+	isFacultyAdmin = false,
 	loggedInRank,
 	onEditUser,
 	onOpenResetPassword,
 	onToggleStatusTrigger,
+	onToggleFacultyExamOfficer,
 }: ActionGuardProps) {
+	if (isFacultyAdmin && activeTab === "lecturer") {
+		const isDeptAdmin = Boolean(user.isDepartmentAdmin);
+		const isFacultyEo = Boolean(user.isExamOfficer && !isDeptAdmin);
+		return (
+			<div className="flex items-center justify-end gap-1.5">
+				<Button
+					variant={isFacultyEo ? "outline" : "primary"}
+					size="sm"
+					disabled={isDeptAdmin}
+					onClick={() => onToggleFacultyExamOfficer?.(user)}
+					className="h-8 px-2.5 text-xs cursor-pointer disabled:opacity-50"
+					title={
+						isDeptAdmin
+							? "Already a Department Administrator — cannot be designated as Faculty Exam Officer"
+							: isFacultyEo
+								? "Remove Faculty Exam Officer designation"
+								: "Designate as Faculty Exam Officer"
+					}
+				>
+					{isFacultyEo ? "Remove Exam Officer" : "Designate Exam Officer"}
+				</Button>
+			</div>
+		);
+	}
+
 	const targetRank = getAdminLevelRank(user.role, user.adminLevel);
 	const isRestricted = user.role === "admin" && targetRank >= loggedInRank;
 
@@ -140,6 +171,7 @@ function getUserScopeDisplayName(
 
 interface BuildColumnsProps {
 	activeTab: UserRole;
+	isFacultyAdmin?: boolean;
 	loggedInRank: number;
 	selectedUserIds: string[];
 	paginatedUsers: User[];
@@ -151,10 +183,12 @@ interface BuildColumnsProps {
 	onEditUser: (user: User) => void;
 	onOpenResetPassword: (user: User) => void;
 	onToggleStatusTrigger: (user: User) => void;
+	onToggleFacultyExamOfficer?: (user: User) => void;
 }
 
 export function buildUsersColumns({
 	activeTab,
+	isFacultyAdmin = false,
 	loggedInRank,
 	selectedUserIds,
 	paginatedUsers,
@@ -166,32 +200,39 @@ export function buildUsersColumns({
 	onEditUser,
 	onOpenResetPassword,
 	onToggleStatusTrigger,
+	onToggleFacultyExamOfficer,
 }: BuildColumnsProps) {
 	const isAllPaginatedSelected =
 		paginatedUsers.length > 0 &&
 		paginatedUsers.every((u) => selectedUserIds.includes(u.id));
 
+	const hideCheckboxes = isFacultyAdmin && activeTab === "lecturer";
+
 	return [
-		{
-			header: (
-				<input
-					type="checkbox"
-					checked={isAllPaginatedSelected}
-					onChange={onToggleSelectAll}
-					className="w-4 h-4 rounded text-primary border-border focus:ring-primary cursor-pointer align-middle"
-					title="Select all on current page"
-				/>
-			),
-			className: "w-10 text-center",
-			accessor: (user: User) => (
-				<input
-					type="checkbox"
-					checked={selectedUserIds.includes(user.id)}
-					onChange={() => onToggleSelectUser(user.id)}
-					className="w-4 h-4 rounded text-primary border-border focus:ring-primary cursor-pointer align-middle"
-				/>
-			),
-		},
+		...(!hideCheckboxes
+			? [
+					{
+						header: (
+							<input
+								type="checkbox"
+								checked={isAllPaginatedSelected}
+								onChange={onToggleSelectAll}
+								className="w-4 h-4 rounded text-primary border-border focus:ring-primary cursor-pointer align-middle"
+								title="Select all on current page"
+							/>
+						),
+						className: "w-10 text-center",
+						accessor: (user: User) => (
+							<input
+								type="checkbox"
+								checked={selectedUserIds.includes(user.id)}
+								onChange={() => onToggleSelectUser(user.id)}
+								className="w-4 h-4 rounded text-primary border-border focus:ring-primary cursor-pointer align-middle"
+							/>
+						),
+					},
+				]
+			: []),
 		{
 			header: "User / Identity",
 			accessor: (user: User) =>
@@ -206,6 +247,11 @@ export function buildUsersColumns({
 						<div>
 							<div className="font-semibold text-text-main text-sm flex items-center gap-1.5 group-hover:text-primary transition-colors underline-offset-2 group-hover:underline">
 								<span>{user.name}</span>
+								{user.isDepartmentAdmin && (
+									<Badge variant="outline" className="border-primary/40 bg-primary/10 py-0 text-[10px] font-semibold text-primary">
+										Department Admin
+									</Badge>
+								)}
 								{user.isExamOfficer && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">Exam Officer</Badge>}
 								{user.requiresPasswordReset && (
 									<Badge
@@ -321,10 +367,13 @@ export function buildUsersColumns({
 			accessor: (user: User) => (
 				<ActionGuard
 					user={user}
+					activeTab={activeTab}
+					isFacultyAdmin={isFacultyAdmin}
 					loggedInRank={loggedInRank}
 					onEditUser={onEditUser}
 					onOpenResetPassword={onOpenResetPassword}
 					onToggleStatusTrigger={onToggleStatusTrigger}
+					onToggleFacultyExamOfficer={onToggleFacultyExamOfficer}
 				/>
 			),
 		},

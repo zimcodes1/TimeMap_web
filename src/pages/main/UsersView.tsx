@@ -39,6 +39,7 @@ interface UsersViewProps {
   onEditUser: (user: User) => void;
   onOpenResetPassword: (user: User) => void;
   onToggleStatusTrigger: (user: User) => void;
+  onToggleFacultyExamOfficer?: (user: User) => void;
   onBulkToggleStatus?: (users: User[], targetStatus: boolean) => Promise<void> | void;
   onBulkResetPassword?: (users: User[]) => Promise<void> | void;
 }
@@ -59,6 +60,7 @@ export default function UsersView({
   onEditUser,
   onOpenResetPassword,
   onToggleStatusTrigger,
+  onToggleFacultyExamOfficer,
   onBulkToggleStatus,
   onBulkResetPassword,
 }: UsersViewProps) {
@@ -408,6 +410,7 @@ export default function UsersView({
   // ─── Table Columns ─────────────────────────────────────────────────────────
   const columns = buildUsersColumns({
     activeTab: currentTab,
+    isFacultyAdmin,
     loggedInRank,
     selectedUserIds,
     paginatedUsers,
@@ -419,6 +422,7 @@ export default function UsersView({
     onEditUser,
     onOpenResetPassword,
     onToggleStatusTrigger,
+    onToggleFacultyExamOfficer,
   });
 
   // Construct tab objects according to visibleTabIds
@@ -457,9 +461,11 @@ export default function UsersView({
             <span>{isRefetching ? "Refreshing..." : "Refresh"}</span>
           </Button>
 
-          <Button variant="primary" size="sm" onClick={onOpenCreateUser} className="cursor-pointer">
-            <Plus size={16} className="mr-1" /> Create User Account
-          </Button>
+          {!(isFacultyAdmin && currentTab === "lecturer") && (
+            <Button variant="primary" size="sm" onClick={onOpenCreateUser} className="cursor-pointer">
+              <Plus size={16} className="mr-1" /> Create User Account
+            </Button>
+          )}
         </div>
       </div>
 
