@@ -294,22 +294,41 @@ export const ExamCohortTimelineGrid: React.FC<ExamCohortTimelineGridProps> = ({
 															? `${Math.round(event.duration_minutes / 60)}h (${event.duration_minutes}m)`
 															: `${event.duration_minutes}m`;
 
+												const isShifted = event.status === "shifted";
+												const isCancelled = event.status === "cancelled";
+
 												return (
 													<div
 														key={`${event.course_id}-${event.start_time}`}
 														onClick={() => onSelectEvent?.(event)}
-														className="rounded-xl border border-border bg-surface-raised p-4 transition-all hover:border-primary/50 hover:shadow-md cursor-pointer flex flex-col justify-between space-y-3 group"
+														className={`rounded-xl border p-4 transition-all hover:shadow-md cursor-pointer flex flex-col justify-between space-y-3 group ${
+															isCancelled
+																? "border-red-500/40 bg-red-500/5 opacity-65 hover:border-red-500/60"
+																: isShifted
+																	? "border-amber-500/50 bg-amber-500/5 hover:border-amber-400"
+																	: "border-border bg-surface-raised hover:border-primary/50"
+														}`}
 													>
 														{/* Card Header: Code, Level, Mode */}
 														<div className="space-y-1">
 															<div className="flex items-center justify-between gap-2">
 																<div className="flex items-center gap-1.5 flex-wrap">
-																	<span className="font-mono font-bold text-sm text-text-main group-hover:text-primary transition-colors">
+																	<span className={`font-mono font-bold text-sm text-text-main group-hover:text-primary transition-colors ${isCancelled ? "line-through text-red-400" : ""}`}>
 																		{event.course_code}
 																	</span>
 																	<span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-surface border border-border text-text-muted">
 																		{event.course_level}L
 																	</span>
+																	{isShifted && (
+																		<span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-amber-500/15 text-amber-400 border-amber-500/30">
+																			Shifted
+																		</span>
+																	)}
+																	{isCancelled && (
+																		<span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-red-500/15 text-red-400 border-red-500/30">
+																			Cancelled
+																		</span>
+																	)}
 																</div>
 
 																<span

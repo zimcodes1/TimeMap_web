@@ -386,6 +386,7 @@ export default function CreateUserModal({
 					role: role as UserRole,
 					departmentId: scopeId,
 					departmentName: selectedDept?.name,
+					isExamOfficer: role === "lecturer" && isDeptAdmin ? isExamOfficer : false,
 					programId: programId || undefined,
 					programName: selectedProgram?.name,
 					programCode: selectedProgram?.code,
@@ -666,7 +667,13 @@ export default function CreateUserModal({
 								type="checkbox"
 								id="exam-officer-toggle"
 								checked={isExamOfficer}
-								onChange={(e) => setIsExamOfficer(e.target.checked)}
+								onChange={(e) => {
+									const checked = e.target.checked;
+									setIsExamOfficer(checked);
+									if (checked && isDeptAdmin) {
+										setIsLecturer(true);
+									}
+								}}
 								className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary/30 accent-primary cursor-pointer"
 							/>
 							<label htmlFor="exam-officer-toggle" className="flex-1 cursor-pointer select-none">
@@ -787,6 +794,12 @@ export default function CreateUserModal({
 									: undefined
 							}
 						/>
+						{role === "lecturer" && isDeptAdmin && (
+							<label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
+								<input type="checkbox" checked={isExamOfficer} onChange={(e) => setIsExamOfficer(e.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-500" />
+								<span className="text-xs text-text-main"><strong>Designate as Department Exam Officer</strong><span className="mt-0.5 block text-text-muted">There can be one exam officer for this department. Designating this staff member will replace the current officer.</span></span>
+							</label>
+						)}
 					</div>
 				)}
 

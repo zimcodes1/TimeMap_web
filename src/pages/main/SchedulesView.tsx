@@ -12,6 +12,9 @@ import {
 	Lock,
 	Calendar,
 	Loader2,
+	CalendarCheck2,
+	History,
+	ArrowRight,
 } from "lucide-react";
 import type {
 	TimetableEntry,
@@ -78,6 +81,13 @@ interface SchedulesViewProps {
 	currentAcademicSession?: AcademicSession | null;
 	isSemesterConfigured?: boolean;
 	hasPublishedTimetable?: boolean;
+	isLecturesOver?: boolean;
+	lecturePeriod?: {
+		startDate: string;
+		endDate: string;
+		totalWeeks: number;
+	};
+	hasPublishedExamTimetable?: boolean;
 	publishedDiagnostics?: {
 		scheduled?: number;
 		conflicts?: number;
@@ -139,6 +149,9 @@ export default function SchedulesView({
 	currentAcademicSession,
 	isSemesterConfigured = true,
 	hasPublishedTimetable = false,
+	isLecturesOver = false,
+	lecturePeriod,
+	hasPublishedExamTimetable = false,
 	publishedDiagnostics,
 	conflictReport,
 	onOpenScheduleEntry,
@@ -155,6 +168,7 @@ export default function SchedulesView({
 }: SchedulesViewProps) {
 	// Main view modes: List and Grid are the primary tabs
 	const [activeTab, setActiveTab] = useState<"grid" | "list">("grid");
+	const [showPreviousTimetable, setShowPreviousTimetable] = useState(false);
 
 	const today = new Date();
 	const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
@@ -426,50 +440,106 @@ export default function SchedulesView({
 						/>
 					) : (
 						<>
-							{/* Diagnostics Banner matching ExamsView */}
-							<TimetableDiagnosticsBanner
-								hasPublishedTimetable={hasPublishedTimetable}
-								isLoading={entriesLoading}
-								scheduledCount={
-									publishedDiagnostics?.scheduled ?? entries?.length ?? 0
-								}
-								attentionCount={
-									publishedDiagnostics?.conflicts ??
-									conflictReport?.hard_conflicts_total ??
-									0
-								}
-								unscheduledItems={
-									Array.isArray(conflictReport?.unscheduled)
-										? conflictReport.unscheduled
-										: undefined
-								}
-							/>
+							{/* Lectures Are Over Banner */}
+							{isLecturesOver && (
+								<div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+									<div className="flex items-start gap-3.5">
+										<div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-400">
+											<CalendarCheck2 size={22} />
+										</div>
+										<div className="space-y-1">
+											<Text variant="h4" weight="bold" className="text-text-main">
+												Lectures Have Ended for This Semester
+											</Text>
+											<p className="text-xs text-text-muted leading-relaxed max-w-2xl">
+												The allocated lecture period
+												{lecturePeriod?.startDate && lecturePeriod?.endDate
+													? ` (${lecturePeriod.startDate} to ${lecturePeriod.endDate}, ${lecturePeriod.totalWeeks} weeks)`
+													: ""}
+												{" "}has concluded. Published lecture timetables are only active during the lecture phase of the semester.
+											</p>
+										</div>
+									</div>
 
-							{/* Bold Top-Center Timetable Title */}
-							<TimetableTitle
-								programName={cohortDisplayName}
-								level={selectedLevel}
-								weekNumber={currentWeek}
-								totalWeeks={totalWeeks}
-								dateRangeLabel={weekRange.rangeLabel}
-								semesterName={activeSemester?.displayName || activeSemester?.name}
-								isCurrentWeek={isCurrentWeekActive}
-							/>
+									<div className="flex flex-wrap items-center gap-2 shrink-0">
+										{hasPublishedTimetable && (
+											<Button
+												variant="outline"
+												size="sm"
+												onClick={() => setShowPreviousTimetable((prev) => !prev)}
+												className="h-9 gap-1.5 text-xs cursor-pointer"
+											>
+												<History size={14} />
+												<span>
+													{showPreviousTimetable
+														? "Hide Previous Timetable"
+														: "View Previous Timetable"}
+												</span>
+											</Button>
+										)}
 
-							{entriesLoading && !hasPublishedTimetable ? (
-								<div className="h-72 rounded-2xl bg-surface border border-border flex flex-col items-center justify-center gap-3 text-text-muted text-xs">
-									<Loader2 size={22} className="animate-spin text-primary" />
-									<span>Loading lecture timetable...</span>
+										{hasPublishedExamTimetable && (
+											<Link to="/exams">
+												<Button
+													variant="primary"
+													size="sm"
+													className="h-9 gap-1.5 text-xs cursor-pointer shadow-sm"
+												>
+													<span>View Exam Timetable</span>
+													<ArrowRight size={14} />
+												</Button>
+											</Link>
+										)}
+									</div>
 								</div>
-							) : !hasPublishedTimetable ? (
-								<TimetableEmptyState
-									currentWeek={currentWeek}
-									weekRangeLabel={weekRange.rangeLabel}
-									canGenerate={canGenerate}
-									isSemesterConfigured={isSemesterConfigured}
-									onOpenScheduleEntry={() => onOpenScheduleEntry()}
-								/>
-							) : (
+							)}
+
+							{(!isLecturesOver || showPreviousTimetable) && (
+								<>
+									{/* Diagnostics Banner matching ExamsView */}
+									<TimetableDiagnosticsBanner
+										hasPublishedTimetable={hasPublishedTimetable}
+										isLoading={entriesLoading}
+										scheduledCount={
+											publishedDiagnostics?.scheduled ?? entries?.length ?? 0
+										}
+										attentionCount={
+											publishedDiagnostics?.conflicts ??
+											conflictReport?.hard_conflicts_total ??
+											0
+										}
+										unscheduledItems={
+											Array.isArray(conflictReport?.unscheduled)
+												? conflictReport.unscheduled
+												: undefined
+										}
+									/>
+
+									{/* Bold Top-Center Timetable Title */}
+									<TimetableTitle
+										programName={cohortDisplayName}
+										level={selectedLevel}
+										weekNumber={currentWeek}
+										totalWeeks={totalWeeks}
+										dateRangeLabel={weekRange.rangeLabel}
+										semesterName={activeSemester?.displayName || activeSemester?.name}
+										isCurrentWeek={!isLecturesOver && isCurrentWeekActive}
+									/>
+
+									{entriesLoading && !hasPublishedTimetable ? (
+										<div className="h-72 rounded-2xl bg-surface border border-border flex flex-col items-center justify-center gap-3 text-text-muted text-xs">
+											<Loader2 size={22} className="animate-spin text-primary" />
+											<span>Loading lecture timetable...</span>
+										</div>
+									) : !hasPublishedTimetable ? (
+										<TimetableEmptyState
+											currentWeek={currentWeek}
+											weekRangeLabel={weekRange.rangeLabel}
+											canGenerate={canGenerate}
+											isSemesterConfigured={isSemesterConfigured}
+											onOpenScheduleEntry={() => onOpenScheduleEntry()}
+										/>
+									) : (
 						<>
 							{/* Main Tabs: Grid View & List View */}
 							<div className="flex justify-center">
@@ -566,6 +636,8 @@ export default function SchedulesView({
 							/>
 						</>
 					)}
+								</>
+							)}
 				</>
 			)}
 				</>

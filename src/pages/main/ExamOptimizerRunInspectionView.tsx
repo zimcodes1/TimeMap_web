@@ -33,6 +33,7 @@ interface ExamOptimizerRunInspectionViewProps {
 	run: ExamOptimizerResult | null;
 	isLoading: boolean;
 	canManage: boolean;
+	runId?: string | number | null;
 	isApproving: boolean;
 	onApprove: () => void;
 	isPublishing: boolean;
@@ -65,6 +66,7 @@ export default function ExamOptimizerRunInspectionView({
 	run,
 	isLoading,
 	canManage,
+	runId,
 	isApproving,
 	onApprove,
 	isPublishing,
@@ -380,6 +382,8 @@ export default function ExamOptimizerRunInspectionView({
 				isOpen={Boolean(selectedDetailEvent)}
 				onClose={() => setSelectedDetailEvent(null)}
 				event={selectedDetailEvent}
+				canManage={canManage && run.status === "published"}
+				runId={runId ?? run.run_id}
 			/>
 
 			{/* Publish Confirmation Modal */}

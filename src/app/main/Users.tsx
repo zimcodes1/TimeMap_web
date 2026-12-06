@@ -117,6 +117,7 @@ export default function UsersContainer() {
 				"Lecturer account created with default password '12345678'",
 			);
 			queryClient.invalidateQueries({ queryKey: ["auth", "lecturers"] });
+			queryClient.invalidateQueries({ queryKey: ["auth", "admins"] });
 		},
 	});
 
@@ -157,11 +158,13 @@ export default function UsersContainer() {
 				full_name: payload.name,
 				department: payload.departmentId,
 				email: payload.email,
+				is_exam_officer: payload.isExamOfficer,
 			}),
 		onSuccess: () => {
 			toast.success("Lecturer details updated");
 			setEditingUser(null);
 			queryClient.invalidateQueries({ queryKey: ["auth", "lecturers"] });
+			queryClient.invalidateQueries({ queryKey: ["auth", "admins"] });
 		},
 		onError: () => toast.error("Failed to update lecturer details"),
 	});
@@ -220,6 +223,7 @@ export default function UsersContainer() {
 				full_name: data.name || "",
 				department: data.departmentId || departments[0]?.id || 1,
 				email: data.email,
+				is_exam_officer: Boolean(data.isExamOfficer),
 			});
 		} else {
 			const level = (data.adminLevel as AdminLevel) || "department";

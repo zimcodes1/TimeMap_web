@@ -139,6 +139,9 @@ export function getSemesterWeekTimeline(semester?: {
   referenceEndDate: string;
   totalWeeks: number;
   currentWeek: number;
+  hasLectureDates: boolean;
+  isLecturesOver: boolean;
+  isBeforeLectures: boolean;
 } {
   if (!semester) {
     const today = new Date();
@@ -148,8 +151,13 @@ export function getSemesterWeekTimeline(semester?: {
       referenceEndDate: formatDateToYYYYMMDD(new Date(monday.getTime() + 15 * 7 * 86400000)),
       totalWeeks: 15,
       currentWeek: 1,
+      hasLectureDates: false,
+      isLecturesOver: false,
+      isBeforeLectures: false,
     };
   }
+
+  const hasLectureDates = Boolean(semester.lectureStartDate && semester.lectureEndDate);
 
   // Priority 1: lectureStartDate (set by admin explicitly for lectures)
   // Priority 2: startDate (semester start date set by admin)
@@ -161,27 +169,53 @@ export function getSemesterWeekTimeline(semester?: {
   const referenceEndDate =
     semester.lectureEndDate || semester.endDate || referenceStartDate;
 
-  const totalWeeks = getTotalWeeks(
-    referenceStartDate,
-    referenceEndDate,
-    15,
-    semester.durationValue,
-    semester.durationType
+  // When explicit lecture dates are provided, compute weeks strictly from the lecture period
+  // rather than overriding with the overall semester durationValue.
+  const totalWeeks = hasLectureDates
+    ? getTotalWeeks(referenceStartDate, referenceEndDate, 15)
+    : getTotalWeeks(
+        referenceStartDate,
+        referenceEndDate,
+        15,
+        semester.durationValue,
+        semester.durationType
+      );
+
+  const currentWeek = hasLectureDates
+    ? getCurrentWeekNumber(referenceStartDate, referenceEndDate, totalWeeks)
+    : getCurrentWeekNumber(
+        referenceStartDate,
+        referenceEndDate,
+        totalWeeks,
+        semester.durationValue,
+        semester.durationType
+      );
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const startCheckDate = parseLocalDate(referenceStartDate);
+  startCheckDate.setHours(0, 0, 0, 0);
+  const isBeforeLectures = Boolean(
+    (semester.lectureStartDate || semester.startDate) && today < startCheckDate
   );
 
-  const currentWeek = getCurrentWeekNumber(
-    referenceStartDate,
-    referenceEndDate,
-    totalWeeks,
-    semester.durationValue,
-    semester.durationType
-  );
+  const endCheckDateStr = semester.lectureEndDate || semester.endDate;
+  let isLecturesOver = false;
+  if (endCheckDateStr) {
+    const endCheckDate = parseLocalDate(endCheckDateStr);
+    endCheckDate.setHours(0, 0, 0, 0);
+    isLecturesOver = today > endCheckDate;
+  }
 
   return {
     referenceStartDate,
     referenceEndDate,
     totalWeeks,
     currentWeek,
+    hasLectureDates,
+    isLecturesOver,
+    isBeforeLectures,
   };
 }
 

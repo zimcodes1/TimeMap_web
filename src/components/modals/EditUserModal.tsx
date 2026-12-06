@@ -237,7 +237,7 @@ export default function EditUserModal({
 					role === "admin" && isLecturer
 						? (selectedAdminLevel === "department" ? scopeId : lecturerDepartmentId)
 						: undefined,
-				isExamOfficer: role === "admin" ? isExamOfficer : false,
+				isExamOfficer: role === "admin" || (role === "lecturer" && isDeptAdmin) ? isExamOfficer : false,
 				programId: role === "student" ? programId || undefined : undefined,
 				programName: role === "student" ? selectedProgram?.name : undefined,
 				level: role === "student" ? level : undefined,
@@ -402,7 +402,13 @@ export default function EditUserModal({
 								type="checkbox"
 								id="exam-officer-toggle-edit"
 								checked={isExamOfficer}
-								onChange={(e) => setIsExamOfficer(e.target.checked)}
+								onChange={(e) => {
+									const checked = e.target.checked;
+									setIsExamOfficer(checked);
+									if (checked && isDeptAdmin) {
+										setIsLecturer(true);
+									}
+								}}
 								className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary/30 accent-primary cursor-pointer"
 							/>
 							<label htmlFor="exam-officer-toggle-edit" className="flex-1 cursor-pointer select-none">
@@ -428,9 +434,10 @@ export default function EditUserModal({
 								<input
 									type="checkbox"
 									id="also-lecturer-toggle-edit"
-									checked={isLecturer}
+									checked={isDeptAdmin && isExamOfficer ? true : isLecturer}
+									disabled={isDeptAdmin && isExamOfficer}
 									onChange={(e) => setIsLecturer(e.target.checked)}
-									className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary/30 accent-primary cursor-pointer"
+									className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary/30 accent-primary cursor-pointer disabled:opacity-60"
 								/>
 								<label htmlFor="also-lecturer-toggle-edit" className="flex-1 cursor-pointer select-none">
 									<div className="flex items-center gap-2">
@@ -497,6 +504,12 @@ export default function EditUserModal({
 									: undefined
 							}
 						/>
+						{role === "lecturer" && isDeptAdmin && (
+							<label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
+								<input type="checkbox" checked={isExamOfficer} onChange={(e) => setIsExamOfficer(e.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-500" />
+								<span className="text-xs text-text-main"><strong>Department Exam Officer</strong><span className="mt-0.5 block text-text-muted">Only one staff member can hold this position. Designating this person replaces the current officer.</span></span>
+							</label>
+						)}
 					</div>
 				)}
 

@@ -206,6 +206,7 @@ export function buildUsersColumns({
 						<div>
 							<div className="font-semibold text-text-main text-sm flex items-center gap-1.5 group-hover:text-primary transition-colors underline-offset-2 group-hover:underline">
 								<span>{user.name}</span>
+								{user.isExamOfficer && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">Exam Officer</Badge>}
 								{user.requiresPasswordReset && (
 									<Badge
 										variant="warning"
@@ -228,6 +229,7 @@ export function buildUsersColumns({
 						<div>
 							<div className="font-semibold text-text-main text-sm flex items-center gap-1.5">
 								<span>{user.name}</span>
+								{user.isExamOfficer && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">Exam Officer</Badge>}
 								{user.requiresPasswordReset && (
 									<Badge
 										variant="warning"
@@ -269,20 +271,6 @@ export function buildUsersColumns({
 								<span className="text-text-main font-medium">
 									{scopeDisplayName}
 								</span>
-								{user.isExamOfficer || user.isLecturer ? (
-									<div className="flex flex-wrap gap-1 mt-0.5">
-										{user.isExamOfficer && (
-											<Badge
-												variant="outline"
-												className="text-[10px] py-0 px-1.5 font-semibold border-amber-500/40 text-amber-500 bg-amber-500/10"
-											>
-												Exam Officer
-											</Badge>
-										)}
-									</div>
-								) : (
-									<></>
-								)}
 							</div>
 						) : (
 							<span className="text-text-main font-medium">

@@ -219,6 +219,9 @@ export default function UsersView({
   // ─── Sort Logic ────────────────────────────────────────────────────────────
   const sortedUsers = useMemo(() => {
     return [...filteredUsers].sort((a, b) => {
+      if (Boolean(a.isExamOfficer) !== Boolean(b.isExamOfficer)) {
+        return a.isExamOfficer ? -1 : 1;
+      }
       let valA: string | number = "";
       let valB: string | number = "";
 
@@ -557,14 +560,16 @@ export default function UsersView({
             <UsersIcon size={32} />
           </div>
           <Text variant="h4" weight="semibold" className="text-text-main">
-            No {activeTab} accounts found
+            {adminRoleFilter === "exam_officer" ? "No exam officers found" : `No ${activeTab} accounts found`}
           </Text>
           <Text variant="body-sm" color="muted" className="max-w-md">
-            {searchQuery || scopeFilter || departmentFilter || levelFilter || classRepFilter || statusFilter
-              ? "No users match your active search or filter criteria. Try clearing filters."
+            {searchQuery || scopeFilter || adminRoleFilter || departmentFilter || levelFilter || classRepFilter || statusFilter
+              ? adminRoleFilter === "exam_officer"
+                ? "No exam officers are currently designated in the accounts visible to you."
+                : "No users match your active search or filter criteria. Try clearing filters."
               : `No ${activeTab} accounts have been created yet.`}
           </Text>
-          {(searchQuery || scopeFilter || departmentFilter || levelFilter || classRepFilter || statusFilter) && (
+          {(searchQuery || scopeFilter || adminRoleFilter || departmentFilter || levelFilter || classRepFilter || statusFilter) && (
             <Button variant="outline" size="sm" onClick={resetAllFilters} className="mt-2 cursor-pointer">
               Clear All Filters
             </Button>

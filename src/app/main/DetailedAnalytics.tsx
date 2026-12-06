@@ -51,6 +51,7 @@ export default function DetailedAnalyticsContainer() {
 
 	const currentWeekLabel = useMemo(() => {
 		if (!activeSemester) return undefined;
+		if (semesterTimeline.isLecturesOver) return "Lectures Ended";
 		return `Week ${semesterTimeline.currentWeek}`;
 	}, [activeSemester, semesterTimeline]);
 

@@ -291,11 +291,20 @@ export const ExamMasterScheduleView: React.FC<ExamMasterScheduleViewProps> = ({
 															? "bg-purple-500/10 text-purple-400 border-purple-500/30"
 															: "bg-blue-500/10 text-blue-400 border-blue-500/30";
 
+													const isShifted = event.status === "shifted";
+													const isCancelled = event.status === "cancelled";
+
 													return (
 														<div
 															key={`${event.course_id}-${event.date}-${event.start_time}`}
 															onClick={() => onSelectEvent?.(event)}
-															className="py-2.5 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-3 group cursor-pointer hover:bg-surface-raised/60 -mx-2 px-2 rounded-lg transition-colors"
+															className={`py-2.5 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-3 group cursor-pointer -mx-2 px-2 rounded-lg transition-colors ${
+																isCancelled
+																	? "opacity-60 bg-red-500/5 hover:bg-red-500/10"
+																	: isShifted
+																		? "bg-amber-500/5 hover:bg-amber-500/10"
+																		: "hover:bg-surface-raised/60"
+															}`}
 														>
 															{/* Course & Timing Info */}
 															<div className="flex items-start gap-3 min-w-[260px]">
@@ -308,12 +317,22 @@ export const ExamMasterScheduleView: React.FC<ExamMasterScheduleViewProps> = ({
 
 																<div className="space-y-0.5">
 																	<div className="flex items-center gap-2 flex-wrap">
-																		<span className="font-bold text-xs font-mono text-text-main group-hover:text-primary transition-colors">
+																		<span className={`font-bold text-xs font-mono text-text-main group-hover:text-primary transition-colors ${isCancelled ? "line-through text-red-400" : ""}`}>
 																			{event.course_code}
 																		</span>
-																		<span className="text-xs font-semibold text-text-main line-clamp-1">
+																		<span className={`text-xs font-semibold text-text-main line-clamp-1 ${isCancelled ? "line-through text-text-muted" : ""}`}>
 																			{event.course_title}
 																		</span>
+																		{isShifted && (
+																			<span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-amber-500/15 text-amber-400 border-amber-500/30">
+																				Shifted
+																			</span>
+																		)}
+																		{isCancelled && (
+																			<span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-red-500/15 text-red-400 border-red-500/30">
+																				Cancelled
+																			</span>
+																		)}
 																	</div>
 
 																	{/* Timestamp & Duration */}

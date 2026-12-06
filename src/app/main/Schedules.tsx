@@ -24,6 +24,10 @@ import {
 	getGenerationRuns,
 	getGenerationRunDetail,
 } from "@/api/main/generationAPI";
+import {
+	getExamOptimizerAccess,
+	getOptimizedExamTimetable,
+} from "@/api/main/examOptimizerAPI";
 import type {
 	TimetableEntry,
 	LectureSession,
@@ -476,6 +480,45 @@ export default function SchedulesContainer() {
 	const isScopeResolving = departmentsInView.length > 0 && !selectedDepartmentId;
 	const isRefetching = entriesRefetching || sessionsRefetching;
 
+	// Check if an exam timetable is published when lectures have ended
+	const examScopeType = isDeptAdmin
+		? "department"
+		: isFacultyAdmin
+			? "faculty"
+			: "school";
+	const examScopeId = isDeptAdmin
+		? (user?.adminScopeId || user?.departmentId || selectedDepartmentId)
+		: isFacultyAdmin
+			? (user?.adminScopeId || user?.facultyId || facultiesData[0]?.id)
+			: (userSchoolId || activeSemester?.schoolId || facultiesData[0]?.schoolId || 1);
+
+	const examAccessQuery = useQuery({
+		queryKey: ["scheduling", "exam-optimizer-access", activeSemester?.id, examScopeType, examScopeId],
+		queryFn: () => getExamOptimizerAccess(activeSemester!.id, examScopeType, examScopeId!),
+		enabled: Boolean(
+			semesterTimeline.isLecturesOver &&
+			activeSemester?.id &&
+			examScopeId &&
+			user?.role === "admin",
+		),
+	});
+
+	const optimizedExamQuery = useQuery({
+		queryKey: ["scheduling", "exam-optimizer", activeSemester?.id, examScopeType, examScopeId],
+		queryFn: () => getOptimizedExamTimetable(activeSemester!.id, examScopeType, examScopeId!),
+		enabled: Boolean(
+			semesterTimeline.isLecturesOver &&
+			(isSchoolAdmin || isSuperuser || examAccessQuery.data?.can_view) &&
+			activeSemester?.id &&
+			examScopeId,
+		),
+	});
+
+	const hasPublishedExamTimetable = Boolean(
+		(optimizedExamQuery.data?.events?.length ?? 0) > 0 ||
+		(optimizedExamQuery.data?.diagnostics?.scheduled ?? 0) > 0,
+	);
+
 	const hasPublishedTimetable = Boolean(
 		publishedRunForScope || (entriesData && entriesData.length > 0),
 	);
@@ -762,6 +805,13 @@ export default function SchedulesContainer() {
 				sessionsLoading={isBootstrapLoading || isScopeResolving || sessionsLoading || runsLoading}
 				isInitializing={isBootstrapLoading}
 				hasPublishedTimetable={hasPublishedTimetable}
+				isLecturesOver={semesterTimeline.isLecturesOver}
+				lecturePeriod={{
+					startDate: semesterTimeline.referenceStartDate,
+					endDate: semesterTimeline.referenceEndDate,
+					totalWeeks: semesterTimeline.totalWeeks,
+				}}
+				hasPublishedExamTimetable={hasPublishedExamTimetable}
 				publishedDiagnostics={publishedDiagnostics}
 				isRefetching={isRefetching}
 				faculties={scopedFaculties}
