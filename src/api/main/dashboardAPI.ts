@@ -75,6 +75,7 @@ interface RawVenueUtilizationResponse {
   breakdown?: Array<{
     venue_id?: number | string;
     venue_name?: string;
+    venue_code?: string;
     faculty_id?: number | string;
     faculty_name?: string;
     faculty_code?: string;
@@ -189,6 +190,7 @@ export async function getVenueUtilizationAnalytics(
     breakdown: (data.breakdown || []).map((item) => ({
       venueId: item.venue_id ? String(item.venue_id) : undefined,
       venueName: item.venue_name,
+      venueCode: item.venue_code,
       facultyId: item.faculty_id ? String(item.faculty_id) : undefined,
       facultyName: item.faculty_name,
       facultyCode: item.faculty_code,

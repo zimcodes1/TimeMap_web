@@ -2,7 +2,7 @@ import type { User, UserRole, Department, Faculty, School } from "@/types";
 import { Link } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Edit2, KeyRound, ShieldOff, CheckCircle, Eye } from "lucide-react";
+import { Edit2, KeyRound, ShieldOff, CheckCircle, Eye, Loader2 } from "lucide-react";
 import { getAdminLevelRank } from "@/lib/scopeUtils";
 
 interface ActionGuardProps {
@@ -14,6 +14,7 @@ interface ActionGuardProps {
 	onOpenResetPassword: (user: User) => void;
 	onToggleStatusTrigger: (user: User) => void;
 	onToggleFacultyExamOfficer?: (user: User) => void;
+	togglingExamOfficerId?: string | null;
 }
 
 function ActionGuard({
@@ -25,27 +26,43 @@ function ActionGuard({
 	onOpenResetPassword,
 	onToggleStatusTrigger,
 	onToggleFacultyExamOfficer,
+	togglingExamOfficerId,
 }: ActionGuardProps) {
 	if (isFacultyAdmin && activeTab === "lecturer") {
 		const isDeptAdmin = Boolean(user.isDepartmentAdmin);
-		const isFacultyEo = Boolean(user.isExamOfficer && !isDeptAdmin);
+		const isDeptEo = Boolean(user.isDepartmentExamOfficer);
+		const isFacultyEo = Boolean(user.isFacultyExamOfficer);
+		const isBlocked = isDeptAdmin || isDeptEo;
+		const isBusy = Boolean(togglingExamOfficerId);
+		const isThisLoading = togglingExamOfficerId === user.id;
 		return (
 			<div className="flex items-center justify-end gap-1.5">
 				<Button
 					variant={isFacultyEo ? "outline" : "primary"}
 					size="sm"
-					disabled={isDeptAdmin}
+					disabled={isBlocked || isBusy}
 					onClick={() => onToggleFacultyExamOfficer?.(user)}
 					className="h-8 px-2.5 text-xs cursor-pointer disabled:opacity-50"
 					title={
 						isDeptAdmin
 							? "Already a Department Administrator — cannot be designated as Faculty Exam Officer"
-							: isFacultyEo
-								? "Remove Faculty Exam Officer designation"
-								: "Designate as Faculty Exam Officer"
+							: isDeptEo
+								? "Already a Department Exam Officer — cannot be designated as Faculty Exam Officer"
+								: isFacultyEo
+									? "Remove Faculty Exam Officer designation"
+									: "Designate as Faculty Exam Officer"
 					}
 				>
-					{isFacultyEo ? "Remove Exam Officer" : "Designate Exam Officer"}
+					{isThisLoading ? (
+						<>
+							<Loader2 size={13} className="mr-1 animate-spin" />
+							{isFacultyEo ? "Removing..." : "Designating..."}
+						</>
+					) : isFacultyEo ? (
+						"Remove Exam Officer"
+					) : (
+						"Designate Exam Officer"
+					)}
 				</Button>
 			</div>
 		);
@@ -184,6 +201,7 @@ interface BuildColumnsProps {
 	onOpenResetPassword: (user: User) => void;
 	onToggleStatusTrigger: (user: User) => void;
 	onToggleFacultyExamOfficer?: (user: User) => void;
+	togglingExamOfficerId?: string | null;
 }
 
 export function buildUsersColumns({
@@ -201,6 +219,7 @@ export function buildUsersColumns({
 	onOpenResetPassword,
 	onToggleStatusTrigger,
 	onToggleFacultyExamOfficer,
+	togglingExamOfficerId,
 }: BuildColumnsProps) {
 	const isAllPaginatedSelected =
 		paginatedUsers.length > 0 &&
@@ -235,24 +254,45 @@ export function buildUsersColumns({
 			: []),
 		{
 			header: "User / Identity",
-			accessor: (user: User) =>
-				user.role === "lecturer" ? (
-					<Link
-						to={`/lecturers/${user.id}` as any}
-						className="flex items-center gap-3 group cursor-pointer"
-					>
+			accessor: (user: User) => {
+				const showLecturerProfileLink =
+					user.role === "lecturer" && !(isFacultyAdmin && activeTab === "lecturer");
+				const examOfficerBadge =
+					isFacultyAdmin && activeTab === "lecturer" ? (
+						<>
+							{user.isFacultyExamOfficer && (
+								<Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">
+									Faculty Exam Officer
+								</Badge>
+							)}
+							{user.isDepartmentExamOfficer && (
+								<Badge variant="outline" className="border-indigo-500/40 bg-indigo-500/10 py-0 text-[10px] font-semibold text-indigo-400">
+									Dept. Exam Officer
+								</Badge>
+							)}
+						</>
+					) : (
+						user.isExamOfficer && (
+							<Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">
+								Exam Officer
+							</Badge>
+						)
+					);
+
+				const identityContent = (
+					<>
 						<div className="w-9 h-9 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center font-bold text-sm shrink-0 group-hover:bg-primary/20 transition-colors">
 							{(user.name || "U")[0].toUpperCase()}
 						</div>
 						<div>
-							<div className="font-semibold text-text-main text-sm flex items-center gap-1.5 group-hover:text-primary transition-colors underline-offset-2 group-hover:underline">
+							<div className={`font-semibold text-text-main text-sm flex items-center gap-1.5 ${showLecturerProfileLink ? "group-hover:text-primary transition-colors underline-offset-2 group-hover:underline" : ""}`}>
 								<span>{user.name}</span>
 								{user.isDepartmentAdmin && (
 									<Badge variant="outline" className="border-primary/40 bg-primary/10 py-0 text-[10px] font-semibold text-primary">
 										Department Admin
 									</Badge>
 								)}
-								{user.isExamOfficer && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">Exam Officer</Badge>}
+								{examOfficerBadge}
 								{user.requiresPasswordReset && (
 									<Badge
 										variant="warning"
@@ -266,31 +306,22 @@ export function buildUsersColumns({
 								{user.email || "No email"}
 							</div>
 						</div>
+					</>
+				);
+
+				return showLecturerProfileLink ? (
+					<Link
+						to={`/lecturers/${user.id}` as any}
+						className="flex items-center gap-3 group cursor-pointer"
+					>
+						{identityContent}
 					</Link>
 				) : (
 					<div className="flex items-center gap-3">
-						<div className="w-9 h-9 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center font-bold text-sm shrink-0">
-							{(user.name || "U")[0].toUpperCase()}
-						</div>
-						<div>
-							<div className="font-semibold text-text-main text-sm flex items-center gap-1.5">
-								<span>{user.name}</span>
-								{user.isExamOfficer && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">Exam Officer</Badge>}
-								{user.requiresPasswordReset && (
-									<Badge
-										variant="warning"
-										className="text-[10px] py-0 px-1.5 font-normal"
-									>
-										Reset
-									</Badge>
-								)}
-							</div>
-							<div className="text-xs text-text-muted">
-								{user.email || "No email"}
-							</div>
-						</div>
+						{identityContent}
 					</div>
-				),
+				);
+			},
 		},
 		{
 			header: "Identifier",
@@ -374,6 +405,7 @@ export function buildUsersColumns({
 					onOpenResetPassword={onOpenResetPassword}
 					onToggleStatusTrigger={onToggleStatusTrigger}
 					onToggleFacultyExamOfficer={onToggleFacultyExamOfficer}
+					togglingExamOfficerId={togglingExamOfficerId}
 				/>
 			),
 		},

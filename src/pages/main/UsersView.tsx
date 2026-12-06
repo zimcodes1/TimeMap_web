@@ -40,6 +40,7 @@ interface UsersViewProps {
   onOpenResetPassword: (user: User) => void;
   onToggleStatusTrigger: (user: User) => void;
   onToggleFacultyExamOfficer?: (user: User) => void;
+  togglingExamOfficerId?: string | null;
   onBulkToggleStatus?: (users: User[], targetStatus: boolean) => Promise<void> | void;
   onBulkResetPassword?: (users: User[]) => Promise<void> | void;
 }
@@ -61,6 +62,7 @@ export default function UsersView({
   onOpenResetPassword,
   onToggleStatusTrigger,
   onToggleFacultyExamOfficer,
+  togglingExamOfficerId,
   onBulkToggleStatus,
   onBulkResetPassword,
 }: UsersViewProps) {
@@ -144,6 +146,11 @@ export default function UsersView({
           u.identifier?.toUpperCase() === currentUser.identifier.toUpperCase());
       if (isCurrentUser) return false;
 
+      // Faculty admins manage exam officers on the Lecturers tab, not on Admin Officers
+      if (isFacultyAdmin && currentTab === "admin" && u.isExamOfficer) {
+        return false;
+      }
+
       // Search match
       const matchesSearch =
         (u.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -221,8 +228,10 @@ export default function UsersView({
   // ─── Sort Logic ────────────────────────────────────────────────────────────
   const sortedUsers = useMemo(() => {
     return [...filteredUsers].sort((a, b) => {
-      if (Boolean(a.isExamOfficer) !== Boolean(b.isExamOfficer)) {
-        return a.isExamOfficer ? -1 : 1;
+      const aPinned = isFacultyAdmin && currentTab === "lecturer" ? Boolean(a.isFacultyExamOfficer) : Boolean(a.isExamOfficer);
+      const bPinned = isFacultyAdmin && currentTab === "lecturer" ? Boolean(b.isFacultyExamOfficer) : Boolean(b.isExamOfficer);
+      if (aPinned !== bPinned) {
+        return aPinned ? -1 : 1;
       }
       let valA: string | number = "";
       let valB: string | number = "";
@@ -423,6 +432,7 @@ export default function UsersView({
     onOpenResetPassword,
     onToggleStatusTrigger,
     onToggleFacultyExamOfficer,
+    togglingExamOfficerId,
   });
 
   // Construct tab objects according to visibleTabIds

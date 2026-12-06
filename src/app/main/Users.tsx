@@ -40,6 +40,7 @@ export default function UsersContainer() {
 	const [toggleStatusTarget, setToggleStatusTarget] = useState<User | null>(
 		null,
 	);
+	const [togglingExamOfficerId, setTogglingExamOfficerId] = useState<string | null>(null);
 
 	// Queries
 	const {
@@ -352,23 +353,29 @@ export default function UsersContainer() {
 				onEditUser={(u) => setEditingUser(u)}
 				onOpenResetPassword={(u) => setSelectedUserForReset(u)}
 				onToggleStatusTrigger={(u) => setToggleStatusTarget(u)}
+				togglingExamOfficerId={togglingExamOfficerId}
 				onToggleFacultyExamOfficer={async (u) => {
+					setTogglingExamOfficerId(u.id);
 					try {
-						const nextVal = !u.isExamOfficer;
+						const nextVal = !u.isFacultyExamOfficer;
 						await updateLecturerAPI(u.id, { is_exam_officer: nextVal });
 						toast.success(
 							nextVal
 								? `${u.name} designated as Faculty Exam Officer.`
 								: `${u.name} removed from Faculty Exam Officer role.`,
 						);
-						queryClient.invalidateQueries({ queryKey: ["auth", "lecturers"] });
-						queryClient.invalidateQueries({ queryKey: ["auth", "admins"] });
+						await Promise.all([
+							queryClient.invalidateQueries({ queryKey: ["auth", "lecturers"] }),
+							queryClient.invalidateQueries({ queryKey: ["auth", "admins"] }),
+						]);
 					} catch (err: any) {
 						toast.error(
 							err?.response?.data?.is_exam_officer?.[0] ||
 							err?.response?.data?.detail ||
 							"Could not update Faculty Exam Officer designation.",
 						);
+					} finally {
+						setTogglingExamOfficerId(null);
 					}
 				}}
 				onBulkToggleStatus={handleBulkToggleStatus}
