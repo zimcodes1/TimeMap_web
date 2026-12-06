@@ -1,6 +1,7 @@
 import apiClient from "../apiClient";
 
 export interface OptimizedExamEvent {
+	run_id?: number | string;
 	course_id: number;
 	course_code: string;
 	course_title: string;
@@ -67,7 +68,7 @@ const params = (semester: string | number, scopeType: string, scopeId: string | 
 });
 
 export async function getExamOptimizerAccess(semester: string | number, scopeType: string, scopeId: string | number) {
-	const { data } = await apiClient.get<{ can_view: boolean; can_optimize: boolean }>("/scheduling/exam-optimizer/access/", { params: params(semester, scopeType, scopeId) });
+	const { data } = await apiClient.get<{ can_view: boolean; can_optimize: boolean; can_manage_events?: boolean }>("/scheduling/exam-optimizer/access/", { params: params(semester, scopeType, scopeId) });
 	return data;
 }
 

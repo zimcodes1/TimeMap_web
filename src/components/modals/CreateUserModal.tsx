@@ -288,7 +288,15 @@ export default function CreateUserModal({
 
 	const handleAdminLevelChange = (newLevel: AdminLevel) => {
 		setAdminLevel(newLevel);
-		setScopeId("");
+		if (isFacultyAdmin && newLevel === "faculty") {
+			setScopeId(currentUser?.adminScopeId || scopedFacs[0]?.id || "");
+			setIsExamOfficer(true);
+		} else {
+			setScopeId(isFacultyAdmin && newLevel === "department" ? (scopedDepts[0]?.id || "") : "");
+			if (isFacultyAdmin) {
+				setIsExamOfficer(false);
+			}
+		}
 		setErrors((prev) => {
 			const copy = { ...prev };
 			delete copy.adminLevel;
@@ -439,7 +447,10 @@ export default function CreateUserModal({
 					];
 
 	const adminLevelSelectOptions = isFacultyAdmin
-		? [{ value: "department", label: "Department Admin" }]
+		? [
+				{ value: "department", label: "Department Admin" },
+				{ value: "faculty", label: "Faculty Exam Officer" },
+			]
 		: isSchoolAdmin
 			? [{ value: "faculty", label: "Faculty Admin" }]
 			: currentAdminLevel === "university" || currentAdminLevel === "system" || !currentAdminLevel
@@ -661,12 +672,15 @@ export default function CreateUserModal({
 				{/* Admin Officer Specialization & Dual Role Section */}
 				{role === "admin" && (
 					<div className="p-3.5 rounded-xl bg-surface-raised border border-border/60 space-y-3.5">
-						{/* Exam Officer Designation */}
+						{/* Exam Officer Designation (Faculty Admin can only designate at faculty level) */}
+						{!(isFacultyAdmin && adminLevel !== "faculty") && (
+						<>
 						<div className="flex items-start gap-3">
 							<input
 								type="checkbox"
 								id="exam-officer-toggle"
-								checked={isExamOfficer}
+								checked={isFacultyAdmin && adminLevel === "faculty" ? true : isExamOfficer}
+								disabled={isFacultyAdmin && adminLevel === "faculty"}
 								onChange={(e) => {
 									const checked = e.target.checked;
 									setIsExamOfficer(checked);
@@ -674,7 +688,7 @@ export default function CreateUserModal({
 										setIsLecturer(true);
 									}
 								}}
-								className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary/30 accent-primary cursor-pointer"
+								className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary/30 accent-primary cursor-pointer disabled:opacity-60"
 							/>
 							<label htmlFor="exam-officer-toggle" className="flex-1 cursor-pointer select-none">
 								<div className="flex items-center gap-2">
@@ -692,6 +706,8 @@ export default function CreateUserModal({
 						</div>
 
 						<div className="border-t border-border/40" />
+						</>
+						)}
 
 						{/* Dual Role: Also a Lecturer? */}
 						<div className="space-y-2.5">

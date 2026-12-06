@@ -39,6 +39,8 @@ interface UsersViewProps {
   onEditUser: (user: User) => void;
   onOpenResetPassword: (user: User) => void;
   onToggleStatusTrigger: (user: User) => void;
+  onToggleFacultyExamOfficer?: (user: User) => void;
+  togglingExamOfficerId?: string | null;
   onBulkToggleStatus?: (users: User[], targetStatus: boolean) => Promise<void> | void;
   onBulkResetPassword?: (users: User[]) => Promise<void> | void;
 }
@@ -59,6 +61,8 @@ export default function UsersView({
   onEditUser,
   onOpenResetPassword,
   onToggleStatusTrigger,
+  onToggleFacultyExamOfficer,
+  togglingExamOfficerId,
   onBulkToggleStatus,
   onBulkResetPassword,
 }: UsersViewProps) {
@@ -142,6 +146,11 @@ export default function UsersView({
           u.identifier?.toUpperCase() === currentUser.identifier.toUpperCase());
       if (isCurrentUser) return false;
 
+      // Faculty admins manage exam officers on the Lecturers tab, not on Admin Officers
+      if (isFacultyAdmin && currentTab === "admin" && u.isExamOfficer) {
+        return false;
+      }
+
       // Search match
       const matchesSearch =
         (u.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -219,8 +228,10 @@ export default function UsersView({
   // ─── Sort Logic ────────────────────────────────────────────────────────────
   const sortedUsers = useMemo(() => {
     return [...filteredUsers].sort((a, b) => {
-      if (Boolean(a.isExamOfficer) !== Boolean(b.isExamOfficer)) {
-        return a.isExamOfficer ? -1 : 1;
+      const aPinned = isFacultyAdmin && currentTab === "lecturer" ? Boolean(a.isFacultyExamOfficer) : Boolean(a.isExamOfficer);
+      const bPinned = isFacultyAdmin && currentTab === "lecturer" ? Boolean(b.isFacultyExamOfficer) : Boolean(b.isExamOfficer);
+      if (aPinned !== bPinned) {
+        return aPinned ? -1 : 1;
       }
       let valA: string | number = "";
       let valB: string | number = "";
@@ -408,6 +419,7 @@ export default function UsersView({
   // ─── Table Columns ─────────────────────────────────────────────────────────
   const columns = buildUsersColumns({
     activeTab: currentTab,
+    isFacultyAdmin,
     loggedInRank,
     selectedUserIds,
     paginatedUsers,
@@ -419,6 +431,8 @@ export default function UsersView({
     onEditUser,
     onOpenResetPassword,
     onToggleStatusTrigger,
+    onToggleFacultyExamOfficer,
+    togglingExamOfficerId,
   });
 
   // Construct tab objects according to visibleTabIds
@@ -457,9 +471,11 @@ export default function UsersView({
             <span>{isRefetching ? "Refreshing..." : "Refresh"}</span>
           </Button>
 
-          <Button variant="primary" size="sm" onClick={onOpenCreateUser} className="cursor-pointer">
-            <Plus size={16} className="mr-1" /> Create User Account
-          </Button>
+          {!(isFacultyAdmin && currentTab === "lecturer") && (
+            <Button variant="primary" size="sm" onClick={onOpenCreateUser} className="cursor-pointer">
+              <Plus size={16} className="mr-1" /> Create User Account
+            </Button>
+          )}
         </div>
       </div>
 

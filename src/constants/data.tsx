@@ -38,6 +38,7 @@ export interface NavGroup {
 export const EXAM_OFFICER_ALLOWED_ROUTES: readonly string[] = [
 	"/dashboard",
 	"/exams",
+	"/courses",
 	"/venues",
 	"/notifications",
 	"/settings",

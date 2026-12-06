@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Outlet, Navigate } from "@tanstack/react-router";
+import { Outlet, Navigate, useRouterState } from "@tanstack/react-router";
 import Topbar from "../main/Topbar";
 import SideNav from "../main/SideNav";
 import { useAuth } from "@/hooks/useAuth";
+import { isRouteAllowedForExamOfficer } from "@/constants/data";
 import Logo from "../elements/logo";
 
 export default function DashboardLayout() {
 	const [collapsed, setCollapsed] = useState(false);
 	const { user, isAuthenticated, isLoading, requiresPasswordReset } = useAuth();
+	const pathname = useRouterState({ select: (s) => s.location.pathname });
 
 	if (isLoading) {
 		return (
@@ -28,6 +30,10 @@ export default function DashboardLayout() {
 
 	if (requiresPasswordReset) {
 		return <Navigate to="/reset-password" replace />;
+	}
+
+	if (user?.isExamOfficer && !isRouteAllowedForExamOfficer(pathname)) {
+		return <Navigate to="/dashboard" replace />;
 	}
 
 	return (

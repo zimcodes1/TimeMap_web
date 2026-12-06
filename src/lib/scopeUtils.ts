@@ -188,7 +188,11 @@ export function getVisibleTabs(currentUser: User | null): ("admin" | "lecturer" 
     return ["lecturer", "student"];
   }
 
-  if (level === "faculty" || level === "school") {
+  if (level === "faculty") {
+    return ["admin", "lecturer"];
+  }
+
+  if (level === "school") {
     return ["admin"];
   }
 

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Monitor } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 import type {
   Venue,
   Facility,
@@ -36,6 +37,8 @@ export default function EditVenueModal({
   faculties = [],
   schools = [],
 }: EditVenueModalProps) {
+  const { user } = useAuth();
+  const isExamOfficer = Boolean(user?.isExamOfficer);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [venueType, setVenueType] = useState<VenueType>("lecture_hall");
@@ -100,7 +103,18 @@ export default function EditVenueModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!venue || !name.trim()) return;
+    if (!venue) return;
+
+    const finalExamCapacity = Number(examCapacity);
+    if (isExamOfficer) {
+      onSubmit(venue.id, {
+        examCapacity: finalExamCapacity,
+      });
+      onClose();
+      return;
+    }
+
+    if (!name.trim()) return;
 
     const activeScopeId =
       scopeId ||
@@ -115,7 +129,6 @@ export default function EditVenueModal({
       ? []
       : facilitiesList.filter((f) => selectedFacilities.includes(f.id));
 
-    const finalExamCapacity = Number(examCapacity);
     const finalCapacity = isCbtCenter ? finalExamCapacity : Number(capacity);
 
     onSubmit(venue.id, {
@@ -140,19 +153,41 @@ export default function EditVenueModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Edit Venue — ${venue.name}`}
-      size="lg"
+      title={isExamOfficer ? `Edit Exam Capacity — ${venue.name}` : `Edit Venue — ${venue.name}`}
+      size={isExamOfficer ? "sm" : "lg"}
       footer={
         <>
           <Button variant="outline" type="button" onClick={onClose} className="cursor-pointer">
             Cancel
           </Button>
           <Button variant="primary" type="button" onClick={handleSubmit} className="cursor-pointer">
-            Save Venue Changes
+            {isExamOfficer ? "Save Exam Capacity" : "Save Venue Changes"}
           </Button>
         </>
       }
     >
+      {isExamOfficer ? (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <Text variant="body-sm" color="muted">
+            Configure the spaced examination seating capacity for this venue.
+          </Text>
+          <div>
+            <Text variant="caption" className="font-semibold mb-1 block">
+              Exam Seating Capacity
+            </Text>
+            <Input
+              type="number"
+              value={examCapacity}
+              onChange={(e) => setExamCapacity(Number(e.target.value))}
+              min={1}
+              required
+            />
+            <span className="text-[11px] text-text-muted mt-0.5 block">
+              Standard lecture capacity: {venue.capacity}
+            </span>
+          </div>
+        </form>
+      ) : (
       <form onSubmit={handleSubmit} className="space-y-4">
         <Text variant="body-sm" color="muted">
           Update venue registry specifications, capacities, and administrative scope ownership.
@@ -374,6 +409,7 @@ export default function EditVenueModal({
           </div>
         )}
       </form>
+      )}
     </Modal>
   );
 }

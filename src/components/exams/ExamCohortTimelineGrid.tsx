@@ -296,6 +296,17 @@ export const ExamCohortTimelineGrid: React.FC<ExamCohortTimelineGridProps> = ({
 
 												const isShifted = event.status === "shifted";
 												const isCancelled = event.status === "cancelled";
+												const now = new Date();
+												const todayDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+												const currentTimeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:00`;
+												const isPastExam =
+													Boolean(event.date) &&
+													(event.date < todayDateStr ||
+														(event.date === todayDateStr &&
+															Boolean(
+																event.end_time &&
+																event.end_time.slice(0, 8) < currentTimeStr,
+															)));
 
 												return (
 													<div
@@ -306,14 +317,16 @@ export const ExamCohortTimelineGrid: React.FC<ExamCohortTimelineGridProps> = ({
 																? "border-red-500/40 bg-red-500/5 opacity-65 hover:border-red-500/60"
 																: isShifted
 																	? "border-amber-500/50 bg-amber-500/5 hover:border-amber-400"
-																	: "border-border bg-surface-raised hover:border-primary/50"
+																	: isPastExam
+																		? "border-border/70 bg-surface-raised/40 opacity-75 hover:border-border"
+																		: "border-border bg-surface-raised hover:border-primary/50"
 														}`}
 													>
 														{/* Card Header: Code, Level, Mode */}
 														<div className="space-y-1">
 															<div className="flex items-center justify-between gap-2">
 																<div className="flex items-center gap-1.5 flex-wrap">
-																	<span className={`font-mono font-bold text-sm text-text-main group-hover:text-primary transition-colors ${isCancelled ? "line-through text-red-400" : ""}`}>
+																	<span className={`font-mono font-bold text-sm text-text-main group-hover:text-primary transition-colors ${isCancelled ? "line-through text-red-400" : isPastExam ? "text-text-muted" : ""}`}>
 																		{event.course_code}
 																	</span>
 																	<span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-surface border border-border text-text-muted">
@@ -327,6 +340,11 @@ export const ExamCohortTimelineGrid: React.FC<ExamCohortTimelineGridProps> = ({
 																	{isCancelled && (
 																		<span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-red-500/15 text-red-400 border-red-500/30">
 																			Cancelled
+																		</span>
+																	)}
+																	{!isCancelled && isPastExam && (
+																		<span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border bg-surface text-text-muted border-border">
+																			Past
 																		</span>
 																	)}
 																</div>

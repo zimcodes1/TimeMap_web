@@ -107,24 +107,6 @@ export default function DashboardView({
 		countsLoading ||
 		(isExamOfficer && examAnalyticsLoading);
 
-	const [dashboardTab, setDashboardTab] = useState<"academic" | "exams">(
-		"academic",
-	);
-
-	const dashboardTabs: TabItem<"academic" | "exams">[] = [
-		{
-			id: "academic",
-			label: "Academic Overview",
-			icon: LayoutDashboard,
-		},
-		{
-			id: "exams",
-			label: "Exam Operations",
-			icon: GraduationCap,
-			badgeVariant: "warning",
-		},
-	];
-
 	const pieData = [
 		{
 			name: "Approved",
@@ -148,6 +130,31 @@ export default function DashboardView({
 	);
 
 	const { user } = useAuth();
+	const hasDualExamAccess =
+		!isExamOfficer &&
+		!user?.hasScopeExamOfficer &&
+		(adminLevel === "department" ||
+			adminLevel === "faculty" ||
+			adminLevel === "school");
+
+	const [dashboardTab, setDashboardTab] = useState<"academic" | "exams">(
+		"academic",
+	);
+
+	const dashboardTabs: TabItem<"academic" | "exams">[] = [
+		{
+			id: "academic",
+			label: "Academic Overview",
+			icon: LayoutDashboard,
+		},
+		{
+			id: "exams",
+			label: "Exam Operations",
+			icon: GraduationCap,
+			badgeVariant: "warning",
+		},
+	];
+
 	const adminScopeLabel =
 		adminLevel === "school"
 			? "School Admin"
@@ -167,22 +174,37 @@ export default function DashboardView({
 					<div className="flex items-center gap-2.5">
 						<Text variant="h3" weight="bold" className="text-text-main">
 							{isExamOfficer
-								? "Dashboard & Operations Overview"
+								? "Exam Operations Dashboard"
 								: "Dashboard & Academic Overview"}
 						</Text>
-						<Badge
-							variant="outline"
-							className="text-xs font-semibold border-primary/40 text-primary bg-primary/10"
-						>
-							{adminScopeLabel}
-						</Badge>
-						{isExamOfficer && (
+						{isExamOfficer ? (
 							<Badge
 								variant="outline"
 								className="text-xs font-semibold border-amber-500/40 text-amber-500 bg-amber-500/10"
 							>
-								Exam Officer
+								{adminLevel === "faculty"
+									? "Faculty Exam Officer"
+									: adminLevel === "department"
+										? "Department Exam Officer"
+										: "Exam Officer"}
 							</Badge>
+						) : (
+							<>
+								<Badge
+									variant="outline"
+									className="text-xs font-semibold border-primary/40 text-primary bg-primary/10"
+								>
+									{adminScopeLabel}
+								</Badge>
+								{hasDualExamAccess && (
+									<Badge
+										variant="outline"
+										className="text-xs font-semibold border-amber-500/40 text-amber-500 bg-amber-500/10"
+									>
+										Exam Officer
+									</Badge>
+								)}
+							</>
 						)}
 					</div>
 					<Text variant="body-sm" color="muted">
@@ -220,119 +242,120 @@ export default function DashboardView({
 				</div>
 			</div>
 
-			{/* Role-Based Summary Metrics Cards */}
-			{roleStatCardsLoading || (roleStatCards && roleStatCards.length > 0) ? (
-				<RoleBasedStatCards
-					cards={roleStatCards}
-					isLoading={roleStatCardsLoading}
-					roleLevel={adminLevel}
-				/>
-			) : (
-				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-					{/* Card 1: Total Active Venues */}
-					<Card className="p-4 space-y-2 border-l-4 border-primary/20 border-l-primary">
-						<div className="flex items-center justify-between text-text-muted">
-							<Text variant="overline" className="text-[11px]">
-								Active Venues
-							</Text>
-							<Building2 size={18} className="text-primary" />
-						</div>
-						{countsLoading ? (
-							<div className="flex items-baseline justify-between pt-1">
-								<Skeleton className="h-7 w-24" />
-								<Skeleton className="h-5 w-16" />
-							</div>
-						) : (
-							<div className="flex items-baseline justify-between">
-								<Text variant="h4" weight="bold">
-									{summaryCounts?.totalVenues ??
-										utilization?.summary?.totalVenues ??
-										0}{" "}
-									Venues
+			{/* Role-Based Summary Metrics Cards (non-exam admins only; Exam Officers see Exam Operations stats below) */}
+			{!isExamOfficer &&
+				(roleStatCardsLoading || (roleStatCards && roleStatCards.length > 0) ? (
+					<RoleBasedStatCards
+						cards={roleStatCards}
+						isLoading={roleStatCardsLoading}
+						roleLevel={adminLevel}
+					/>
+				) : (
+					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+						{/* Card 1: Total Active Venues */}
+						<Card className="p-4 space-y-2 border-l-4 border-primary/20 border-l-primary">
+							<div className="flex items-center justify-between text-text-muted">
+								<Text variant="overline" className="text-[11px]">
+									Active Venues
 								</Text>
-								<Badge variant="success">Operational</Badge>
+								<Building2 size={18} className="text-primary" />
 							</div>
-						)}
-					</Card>
+							{countsLoading ? (
+								<div className="flex items-baseline justify-between pt-1">
+									<Skeleton className="h-7 w-24" />
+									<Skeleton className="h-5 w-16" />
+								</div>
+							) : (
+								<div className="flex items-baseline justify-between">
+									<Text variant="h4" weight="bold">
+										{summaryCounts?.totalVenues ??
+											utilization?.summary?.totalVenues ??
+											0}{" "}
+										Venues
+									</Text>
+									<Badge variant="success">Operational</Badge>
+								</div>
+							)}
+						</Card>
 
-					{/* Card 2: Active Courses Registered */}
-					<Card className="p-4 space-y-2 border-l-4 border-blue-600/20 border-l-blue-600">
-						<div className="flex items-center justify-between text-text-muted">
-							<Text variant="overline" className="text-[11px]">
-								Active Courses
-							</Text>
-							<BookOpen size={18} className="text-blue-600" />
-						</div>
-						{countsLoading ? (
-							<div className="flex items-baseline justify-between pt-1">
-								<Skeleton className="h-7 w-24" />
-								<Skeleton className="h-5 w-16" />
-							</div>
-						) : (
-							<div className="flex items-baseline justify-between">
-								<Text variant="h4" weight="bold">
-									{summaryCounts?.activeCourses ?? 0} Courses
+						{/* Card 2: Active Courses Registered */}
+						<Card className="p-4 space-y-2 border-l-4 border-blue-600/20 border-l-blue-600">
+							<div className="flex items-center justify-between text-text-muted">
+								<Text variant="overline" className="text-[11px]">
+									Active Courses
 								</Text>
-								<Text variant="caption" color="muted">
-									Semester Scope
-								</Text>
+								<BookOpen size={18} className="text-blue-600" />
 							</div>
-						)}
-					</Card>
+							{countsLoading ? (
+								<div className="flex items-baseline justify-between pt-1">
+									<Skeleton className="h-7 w-24" />
+									<Skeleton className="h-5 w-16" />
+								</div>
+							) : (
+								<div className="flex items-baseline justify-between">
+									<Text variant="h4" weight="bold">
+										{summaryCounts?.activeCourses ?? 0} Courses
+									</Text>
+									<Text variant="caption" color="muted">
+										Semester Scope
+									</Text>
+								</div>
+							)}
+						</Card>
 
-					{/* Card 3: Pending Discrepancies */}
-					<Card className="p-4 space-y-2 border-l-4 border-amber-500/20 border-l-amber-500">
-						<div className="flex items-center justify-between text-text-muted">
-							<Text variant="overline" className="text-[11px]">
-								Discrepancy Queue
-							</Text>
-							<Clock size={18} className="text-amber-500" />
-						</div>
-						{countsLoading ? (
-							<div className="flex items-baseline justify-between pt-1">
-								<Skeleton className="h-7 w-24" />
-								<Skeleton className="h-5 w-16" />
-							</div>
-						) : (
-							<div className="flex items-baseline justify-between">
-								<Text variant="h4" weight="bold">
-									{summaryCounts?.pendingDiscrepancies ??
-										discrepancies?.summary?.byStatus?.pending ??
-										0}{" "}
-									Pending
+						{/* Card 3: Pending Discrepancies */}
+						<Card className="p-4 space-y-2 border-l-4 border-amber-500/20 border-l-amber-500">
+							<div className="flex items-center justify-between text-text-muted">
+								<Text variant="overline" className="text-[11px]">
+									Discrepancy Queue
 								</Text>
-								<Badge variant="warning">Requires Action</Badge>
+								<Clock size={18} className="text-amber-500" />
 							</div>
-						)}
-					</Card>
+							{countsLoading ? (
+								<div className="flex items-baseline justify-between pt-1">
+									<Skeleton className="h-7 w-24" />
+									<Skeleton className="h-5 w-16" />
+								</div>
+							) : (
+								<div className="flex items-baseline justify-between">
+									<Text variant="h4" weight="bold">
+										{summaryCounts?.pendingDiscrepancies ??
+											discrepancies?.summary?.byStatus?.pending ??
+											0}{" "}
+										Pending
+									</Text>
+									<Badge variant="warning">Requires Action</Badge>
+								</div>
+							)}
+						</Card>
 
-					{/* Card 4: Unreported Session Flags */}
-					<Card className="p-4 space-y-2 border-l-4 border-danger/20 border-l-danger">
-						<div className="flex items-center justify-between text-text-muted">
-							<Text variant="overline" className="text-[11px]">
-								Unreported Sessions
-							</Text>
-							<AlertTriangle size={18} className="text-danger" />
-						</div>
-						{countsLoading ? (
-							<div className="flex items-baseline justify-between pt-1">
-								<Skeleton className="h-7 w-24" />
-								<Skeleton className="h-5 w-16" />
-							</div>
-						) : (
-							<div className="flex items-baseline justify-between">
-								<Text variant="h4" weight="bold">
-									{summaryCounts?.unreportedFlags ?? 0} Unresolved
+						{/* Card 4: Unreported Session Flags */}
+						<Card className="p-4 space-y-2 border-l-4 border-danger/20 border-l-danger">
+							<div className="flex items-center justify-between text-text-muted">
+								<Text variant="overline" className="text-[11px]">
+									Unreported Sessions
 								</Text>
-								<Badge variant="danger">Flagged</Badge>
+								<AlertTriangle size={18} className="text-danger" />
 							</div>
-						)}
-					</Card>
-				</div>
-			)}
+							{countsLoading ? (
+								<div className="flex items-baseline justify-between pt-1">
+									<Skeleton className="h-7 w-24" />
+									<Skeleton className="h-5 w-16" />
+								</div>
+							) : (
+								<div className="flex items-baseline justify-between">
+									<Text variant="h4" weight="bold">
+										{summaryCounts?.unreportedFlags ?? 0} Unresolved
+									</Text>
+									<Badge variant="danger">Flagged</Badge>
+								</div>
+							)}
+						</Card>
+					</div>
+				))}
 
-			{/* Multi-role View Switcher for Exam Officers */}
-			{isExamOfficer && (
+			{/* Role-Based View Switcher for Dual-Role Admins (no dedicated exam officer assigned yet) */}
+			{hasDualExamAccess && (
 				<div className="pt-1">
 					<TabSwitcher
 						tabs={dashboardTabs}
@@ -342,7 +365,7 @@ export default function DashboardView({
 				</div>
 			)}
 
-			{isExamOfficer && dashboardTab === "exams" ? (
+			{isExamOfficer || (hasDualExamAccess && dashboardTab === "exams") ? (
 				<ExamOfficerDashboardSection
 					examAnalytics={examAnalytics}
 					isLoading={examAnalyticsLoading}
@@ -370,7 +393,7 @@ export default function DashboardView({
 					/>
 
 					{/* Analytics Charts Grid */}
-					<div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+					<div className="grid grid-cols-1 gap-6">
 						{/* 1. Lecture-Hold Rate Line Chart */}
 						<HoldRateLineChart
 							holdRate={holdRate}

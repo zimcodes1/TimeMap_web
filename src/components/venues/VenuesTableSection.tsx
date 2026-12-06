@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MapPin, Edit2, ShieldAlert, CheckCircle2 } from "lucide-react";
 import type { Venue, Facility } from "@/types";
+import { useAuth } from "@/hooks/useAuth";
 
 interface VenuesTableSectionProps {
 	venues: Venue[];
@@ -19,6 +20,8 @@ export default function VenuesTableSection({
 	onEditVenue,
 	onToggleStatusTrigger,
 }: VenuesTableSectionProps) {
+	const { user } = useAuth();
+	const isExamOfficer = Boolean(user?.isExamOfficer);
 	const [searchQuery, setSearchQuery] = useState("");
 	const [venueTypeFilter, setVenueTypeFilter] = useState("");
 	const [owningLevelFilter, setOwningLevelFilter] = useState("");
@@ -229,25 +232,28 @@ export default function VenuesTableSection({
 									onClick={() => onEditVenue(v)}
 									className="h-8 px-2"
 								>
-									<Edit2 size={10} className="mr-1" /> Edit
+									<Edit2 size={10} className="mr-1" />{" "}
+									{isExamOfficer ? "Exam Capacity" : "Edit"}
 								</Button>
-								<Button
-									variant={v.isAvailable ? "outline" : "primary"}
-									size="sm"
-									onClick={() => onToggleStatusTrigger(v)}
-									className="h-8 px-2.5"
-								>
-									{v.isAvailable ? (
-										<>
-											<ShieldAlert size={14} className="mr-1 text-danger" />{" "}
-											Deactivate
-										</>
-									) : (
-										<>
-											<CheckCircle2 size={14} className="mr-1" /> Activate
-										</>
-									)}
-								</Button>
+								{!isExamOfficer && (
+									<Button
+										variant={v.isAvailable ? "outline" : "primary"}
+										size="sm"
+										onClick={() => onToggleStatusTrigger(v)}
+										className="h-8 px-2.5"
+									>
+										{v.isAvailable ? (
+											<>
+												<ShieldAlert size={14} className="mr-1 text-danger" />{" "}
+												Deactivate
+											</>
+										) : (
+											<>
+												<CheckCircle2 size={14} className="mr-1" /> Activate
+											</>
+										)}
+									</Button>
+								)}
 							</div>
 						),
 					},

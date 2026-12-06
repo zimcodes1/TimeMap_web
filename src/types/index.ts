@@ -31,7 +31,10 @@ export interface User {
   lecturerDepartmentId?: string;
   lecturerDepartmentName?: string;
   isExamOfficer?: boolean;
+  isDepartmentExamOfficer?: boolean;
+  isFacultyExamOfficer?: boolean;
   hasScopeExamOfficer?: boolean;
+  isDepartmentAdmin?: boolean;
 }
 
 export interface School {
@@ -484,6 +487,7 @@ export interface VenueUtilizationAnalytics {
   breakdown: Array<{
     venueId?: string;
     venueName?: string;
+    venueCode?: string;
     facultyId?: string;
     facultyName?: string;
     facultyCode?: string;

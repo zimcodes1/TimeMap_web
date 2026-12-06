@@ -203,7 +203,7 @@ export default function CoursesView({
 
 	const [activeTab, setActiveTab] = useState<
 		"catalog" | "grants" | "exam_settings"
-	>("catalog");
+	>(isExamOfficer ? "exam_settings" : "catalog");
 	const [searchQuery, setSearchQuery] = useState("");
 	const [levelFilter, setLevelFilter] = useState("");
 	const [scopeFilter, setScopeFilter] = useState("");
@@ -613,8 +613,8 @@ export default function CoursesView({
 						</Button>
 					)}
 
-					{/* Access Grants Buttons: Available to Faculty & Department Admins */}
-					{(isFacultyAdmin || isDeptAdmin) && (
+					{/* Access Grants Buttons: Available to Faculty & Department Admins (not Exam Officers) */}
+					{!isExamOfficer && (isFacultyAdmin || isDeptAdmin) && (
 						<>
 							<Button
 								variant="outline"
@@ -635,8 +635,8 @@ export default function CoursesView({
 						</>
 					)}
 
-					{/* Create Course Button: Available to School, Faculty & Department Admins */}
-					{!isUniversityAdmin && (
+					{/* Create Course Button: Available to School, Faculty & Department Admins (not Exam Officers) */}
+					{!isExamOfficer && !isUniversityAdmin && (
 						<Button
 							variant="primary"
 							size="sm"

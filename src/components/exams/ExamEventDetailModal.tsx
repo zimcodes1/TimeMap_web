@@ -57,8 +57,15 @@ export function ExamEventDetailModal({
 		}
 	}, [event]);
 	if (!event) return null;
+	const effectiveRunId = event.run_id ?? runId;
 	const originalDate = event.original_date || event.date;
-	const canAct = canManage && Boolean(runId) && event.status !== "cancelled";
+	const now = new Date();
+	const currentTimeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:00`;
+	const isPastExam = Boolean(event.date) && (
+		event.date < today ||
+		(event.date === today && Boolean(event.end_time && event.end_time.slice(0, 8) < currentTimeStr))
+	);
+	const canAct = canManage && Boolean(effectiveRunId) && event.status !== "cancelled" && !isPastExam;
 	const completeAction = async () => {
 		await queryClient.invalidateQueries({ queryKey: ["scheduling", "exam-optimizer"] });
 		await queryClient.invalidateQueries({ queryKey: ["scheduling", "exam-optimizer-access"] });
@@ -69,10 +76,10 @@ export function ExamEventDetailModal({
 		onClose();
 	};
 	const submitShift = async () => {
-		if (!runId || newDate < today || newStart >= newEnd) return;
+		if (!effectiveRunId || newDate < today || newStart >= newEnd) return;
 		setActionLoading(true);
 		try {
-			await shiftExamEvent(runId, { course_id: event.course_id, original_date: originalDate, new_date: newDate, new_start_time: newStart, new_end_time: newEnd, reason });
+			await shiftExamEvent(effectiveRunId, { course_id: event.course_id, original_date: originalDate, new_date: newDate, new_start_time: newStart, new_end_time: newEnd, reason });
 			toast.success("Exam shifted successfully.");
 			await completeAction();
 		} catch (error: any) {
@@ -80,10 +87,10 @@ export function ExamEventDetailModal({
 		} finally { setActionLoading(false); }
 	};
 	const submitCancel = async () => {
-		if (!runId) return;
+		if (!effectiveRunId) return;
 		setActionLoading(true);
 		try {
-			await cancelExamEvent(runId, { course_id: event.course_id, original_date: originalDate, reason });
+			await cancelExamEvent(effectiveRunId, { course_id: event.course_id, original_date: originalDate, reason });
 			toast.success("Exam cancelled successfully.");
 			await completeAction();
 		} catch (error: any) {

@@ -30,6 +30,12 @@ export default function VenueUtilizationCard({
 }: VenueUtilizationCardProps) {
 	const isSchoolAdmin = adminLevel === "school";
 	const breakdown = utilization?.breakdown || [];
+	const chartData = breakdown.map((item) => ({
+		...item,
+		axisLabel: isSchoolAdmin
+			? item.facultyCode || item.facultyName || ""
+			: item.venueCode || item.venueName || "",
+	}));
 	const totalBookedHours = utilization?.summary?.totalBookedHours ?? 0;
 	const totalVenues = utilization?.summary?.totalVenues ?? breakdown.length;
 
@@ -102,12 +108,12 @@ export default function VenueUtilizationCard({
 				) : breakdown.length > 0 ? (
 					<ResponsiveContainer width="100%" height="100%">
 						<BarChart
-							data={breakdown}
+							data={chartData}
 							margin={{ top: 10, right: 15, left: -15, bottom: 5 }}
 						>
 							<CartesianGrid strokeDasharray="3 3" opacity={0.15} />
 							<XAxis
-								dataKey={isSchoolAdmin ? "facultyCode" : "venueName"}
+								dataKey="axisLabel"
 								tick={{ fontSize: 10, fill: "#94a3b8" }}
 								interval={0}
 							/>
@@ -117,7 +123,10 @@ export default function VenueUtilizationCard({
 									if (active && payload && payload.length) {
 										const data = payload[0].payload;
 										const label =
-											data.facultyName || data.venueName || data.facultyCode;
+											data.facultyName ||
+											data.venueName ||
+											data.facultyCode ||
+											data.venueCode;
 										return (
 											<div className="bg-surface border border-border p-2.5 rounded-xl shadow-xl text-xs space-y-1">
 												<p className="font-bold text-text-main">{label}</p>
