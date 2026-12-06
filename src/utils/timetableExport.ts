@@ -371,6 +371,7 @@ export function buildExamExportRows(
 	events: OptimizedExamEvent[],
 ): ExamExportRow[] {
 	return [...events]
+		.filter((ev) => ev.status !== "cancelled")
 		.sort((a, b) => {
 			const dc = (a.date ?? "").localeCompare(b.date ?? "");
 			if (dc !== 0) return dc;

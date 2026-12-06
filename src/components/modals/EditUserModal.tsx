@@ -402,7 +402,13 @@ export default function EditUserModal({
 								type="checkbox"
 								id="exam-officer-toggle-edit"
 								checked={isExamOfficer}
-								onChange={(e) => setIsExamOfficer(e.target.checked)}
+								onChange={(e) => {
+									const checked = e.target.checked;
+									setIsExamOfficer(checked);
+									if (checked && isDeptAdmin) {
+										setIsLecturer(true);
+									}
+								}}
 								className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary/30 accent-primary cursor-pointer"
 							/>
 							<label htmlFor="exam-officer-toggle-edit" className="flex-1 cursor-pointer select-none">
@@ -428,9 +434,10 @@ export default function EditUserModal({
 								<input
 									type="checkbox"
 									id="also-lecturer-toggle-edit"
-									checked={isLecturer}
+									checked={isDeptAdmin && isExamOfficer ? true : isLecturer}
+									disabled={isDeptAdmin && isExamOfficer}
 									onChange={(e) => setIsLecturer(e.target.checked)}
-									className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary/30 accent-primary cursor-pointer"
+									className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary/30 accent-primary cursor-pointer disabled:opacity-60"
 								/>
 								<label htmlFor="also-lecturer-toggle-edit" className="flex-1 cursor-pointer select-none">
 									<div className="flex items-center gap-2">

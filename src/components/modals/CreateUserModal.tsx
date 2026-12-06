@@ -667,7 +667,13 @@ export default function CreateUserModal({
 								type="checkbox"
 								id="exam-officer-toggle"
 								checked={isExamOfficer}
-								onChange={(e) => setIsExamOfficer(e.target.checked)}
+								onChange={(e) => {
+									const checked = e.target.checked;
+									setIsExamOfficer(checked);
+									if (checked && isDeptAdmin) {
+										setIsLecturer(true);
+									}
+								}}
 								className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary/30 accent-primary cursor-pointer"
 							/>
 							<label htmlFor="exam-officer-toggle" className="flex-1 cursor-pointer select-none">
