@@ -384,6 +384,7 @@ export default function ExamOptimizerRunInspectionView({
 				event={selectedDetailEvent}
 				canManage={canManage && run.status === "published"}
 				runId={runId ?? run.run_id}
+				semesterId={run.semester_id}
 			/>
 
 			{/* Publish Confirmation Modal */}

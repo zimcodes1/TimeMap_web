@@ -420,6 +420,8 @@ export default function UsersView({
   const columns = buildUsersColumns({
     activeTab: currentTab,
     isFacultyAdmin,
+    viewerAdminLevel: currentUser?.adminLevel,
+    viewerScopeId: currentUser?.adminScopeId,
     loggedInRank,
     selectedUserIds,
     paginatedUsers,

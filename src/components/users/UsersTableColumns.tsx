@@ -2,7 +2,14 @@ import type { User, UserRole, Department, Faculty, School } from "@/types";
 import { Link } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Edit2, KeyRound, ShieldOff, CheckCircle, Eye, Loader2 } from "lucide-react";
+import {
+	Edit2,
+	KeyRound,
+	ShieldOff,
+	CheckCircle,
+	Eye,
+	Loader2,
+} from "lucide-react";
 import { getAdminLevelRank } from "@/lib/scopeUtils";
 
 interface ActionGuardProps {
@@ -189,6 +196,8 @@ function getUserScopeDisplayName(
 interface BuildColumnsProps {
 	activeTab: UserRole;
 	isFacultyAdmin?: boolean;
+	viewerAdminLevel?: string;
+	viewerScopeId?: string;
 	loggedInRank: number;
 	selectedUserIds: string[];
 	paginatedUsers: User[];
@@ -207,6 +216,7 @@ interface BuildColumnsProps {
 export function buildUsersColumns({
 	activeTab,
 	isFacultyAdmin = false,
+	viewerAdminLevel,
 	loggedInRank,
 	selectedUserIds,
 	paginatedUsers,
@@ -256,28 +266,67 @@ export function buildUsersColumns({
 			header: "User / Identity",
 			accessor: (user: User) => {
 				const showLecturerProfileLink =
-					user.role === "lecturer" && !(isFacultyAdmin && activeTab === "lecturer");
-				const examOfficerBadge =
-					isFacultyAdmin && activeTab === "lecturer" ? (
+					user.role === "lecturer" &&
+					!(isFacultyAdmin && activeTab === "lecturer");
+
+				// Determine which exam officer badge(s) to show based on the viewer's scope.
+				// A dept admin only sees the badge for their own dept's exam officer.
+				// A faculty admin (lecturer tab) sees faculty EO and dept EO badges.
+				// School/higher admins see all exam officer badges with scope labels.
+				let examOfficerBadge: React.ReactNode = null;
+				if (isFacultyAdmin && activeTab === "lecturer") {
+					// Faculty admin lecturer tab — already scoped correctly by the API
+					examOfficerBadge = (
 						<>
 							{user.isFacultyExamOfficer && (
-								<Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">
+								<Badge
+									variant="outline"
+									className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500"
+								>
 									Faculty Exam Officer
 								</Badge>
 							)}
 							{user.isDepartmentExamOfficer && (
-								<Badge variant="outline" className="border-indigo-500/40 bg-indigo-500/10 py-0 text-[10px] font-semibold text-indigo-400">
+								<Badge
+									variant="outline"
+									className="border-indigo-500/40 bg-indigo-500/10 py-0 text-[10px] font-semibold text-indigo-400"
+								>
 									Dept. Exam Officer
 								</Badge>
 							)}
 						</>
-					) : (
-						user.isExamOfficer && (
-							<Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">
+					);
+				} else if (viewerAdminLevel === "department") {
+					// Dept admin: only badge the exam officer assigned to THIS department.
+					// isDepartmentExamOfficer is true only when the user's exam officer
+					// scope_department matches the viewer's department scope.
+					if (user.isDepartmentExamOfficer) {
+						examOfficerBadge = (
+							<Badge
+								variant="outline"
+								className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500"
+							>
 								Exam Officer
 							</Badge>
-						)
+						);
+					}
+					// isFacultyExamOfficer or generic isExamOfficer from a higher scope → no badge for dept admin
+				} else if (user.isExamOfficer) {
+					// School/higher admins: show with scope label when available
+					const label = user.isFacultyExamOfficer
+						? "Faculty Exam Officer"
+						: user.isDepartmentExamOfficer
+							? "Dept. Exam Officer"
+							: "Exam Officer";
+					examOfficerBadge = (
+						<Badge
+							variant="outline"
+							className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500"
+						>
+							{label}
+						</Badge>
 					);
+				}
 
 				const identityContent = (
 					<>
@@ -285,10 +334,15 @@ export function buildUsersColumns({
 							{(user.name || "U")[0].toUpperCase()}
 						</div>
 						<div>
-							<div className={`font-semibold text-text-main text-sm flex items-center gap-1.5 ${showLecturerProfileLink ? "group-hover:text-primary transition-colors underline-offset-2 group-hover:underline" : ""}`}>
+							<div
+								className={`font-semibold text-text-main text-sm flex items-center gap-1.5 ${showLecturerProfileLink ? "group-hover:text-primary transition-colors underline-offset-2 group-hover:underline" : ""}`}
+							>
 								<span>{user.name}</span>
 								{user.isDepartmentAdmin && (
-									<Badge variant="outline" className="border-primary/40 bg-primary/10 py-0 text-[10px] font-semibold text-primary">
+									<Badge
+										variant="outline"
+										className="border-primary/40 bg-primary/10 py-0 text-[10px] font-semibold text-primary"
+									>
 										Department Admin
 									</Badge>
 								)}
@@ -317,9 +371,7 @@ export function buildUsersColumns({
 						{identityContent}
 					</Link>
 				) : (
-					<div className="flex items-center gap-3">
-						{identityContent}
-					</div>
+					<div className="flex items-center gap-3">{identityContent}</div>
 				);
 			},
 		},
