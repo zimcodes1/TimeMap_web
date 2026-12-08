@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
@@ -54,8 +54,8 @@ export function ExamEventDetailModal({
 	const queryClient = useQueryClient();
 	const [shiftOpen, setShiftOpen] = useState(false);
 	const [cancelOpen, setCancelOpen] = useState(false);
-	const [newDate, setNewDate] = useState("");
-	const [newStart, setNewStart] = useState("");
+	const [newDate, setNewDate] = useState(() => event?.date ?? "");
+	const [newStart, setNewStart] = useState(() => event?.start_time.slice(0, 5) ?? "");
 	const [reason, setReason] = useState("");
 	const [actionLoading, setActionLoading] = useState(false);
 
@@ -73,6 +73,37 @@ export function ExamEventDetailModal({
 		return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 	}, []);
 
+	const fetchSlots = async (date: string) => {
+		if (!event || !date) return;
+		const venueIds = event.venues.map((v) => String(v.venue_id)).filter(Boolean);
+		if (!venueIds.length) return;
+		const durationMins = event.duration_minutes;
+		setSlotsLoading(true);
+		setSlotsError(null);
+		setAvailableStarts([]);
+		try {
+			const results = await Promise.all(
+				venueIds.map((id) => getVenueAvailabilityAPI(id, { date }))
+			);
+			const allBooked = results.flatMap((r) => r.booked_slots || []);
+			const candidates: string[] = [];
+			for (let h = 8; h < 18; h++) {
+				for (const m of [0, 30]) {
+					const start = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`;
+					const end = addMinutesToTime(start, durationMins);
+					if (end > "18:00:00") break;
+					const clashes = allBooked.some((b) => start < b.end && end > b.start);
+					if (!clashes) candidates.push(start);
+				}
+			}
+			setAvailableStarts(candidates);
+		} catch {
+			setSlotsError("Could not load venue availability for this date.");
+		} finally {
+			setSlotsLoading(false);
+		}
+	};
+
 	// Fetch exam period bounds + initial slots when shift modal opens
 	useEffect(() => {
 		if (!shiftOpen) return;
@@ -85,64 +116,10 @@ export function ExamEventDetailModal({
 				setExamPeriodMax(null);
 			});
 		}
-		// Pre-load slots for the event's current date
-		if (event?.date) fetchSlots(event.date);
-	// fetchSlots is stable (useCallback on event); event/semesterId don't change while modal is open
+		if (event?.date) void Promise.resolve().then(() => fetchSlots(event.date));
 	// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [shiftOpen]);
 
-	// Fetch available start slots whenever the date changes
-	const fetchSlots = useCallback(async (date: string) => {
-		if (!event || !date) return;
-		const venueIds = event.venues.map((v) => String(v.venue_id)).filter(Boolean);
-		if (!venueIds.length) return;
-		const durationMins = event.duration_minutes;
-
-		setSlotsLoading(true);
-		setSlotsError(null);
-		setAvailableStarts([]);
-
-		try {
-			// Fetch availability for all venues in parallel
-			const results = await Promise.all(
-				venueIds.map((id) => getVenueAvailabilityAPI(id, { date }))
-			);
-
-			// Build a merged set of booked windows across all venues
-			const allBooked = results.flatMap((r) => r.booked_slots || []);
-
-			// Operating window: 08:00 – 18:00, step every 30 min
-			const candidates: string[] = [];
-			for (let h = 8; h < 18; h++) {
-				for (const m of [0, 30]) {
-					const start = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`;
-					const end = addMinutesToTime(start, durationMins);
-					// End must be ≤ 18:00
-					if (end > "18:00:00") break;
-					// Must not overlap any booked slot across any venue
-					const clashes = allBooked.some(
-						(b) => start < b.end && end > b.start
-					);
-					if (!clashes) candidates.push(start);
-				}
-			}
-			setAvailableStarts(candidates);
-		} catch {
-			setSlotsError("Could not load venue availability for this date.");
-		} finally {
-			setSlotsLoading(false);
-		}
-	}, [event]);
-
-	useEffect(() => {
-		if (event) {
-			setNewDate(event.date);
-			setNewStart(event.start_time.slice(0, 5));
-			setReason("");
-			setAvailableStarts([]);
-			setSlotsError(null);
-		}
-	}, [event]);
 	if (!event) return null;
 	const effectiveRunId = event.run_id ?? runId;
 	const originalDate = event.original_date || event.date;
@@ -193,8 +170,9 @@ export function ExamEventDetailModal({
 			await shiftExamEvent(effectiveRunId, { course_id: event.course_id, original_date: originalDate, new_date: newDate, new_start_time: newStart, new_end_time: newEnd, reason });
 			toast.success("Exam shifted successfully.");
 			await completeAction();
-		} catch (error: any) {
-			toast.error(error?.response?.data?.detail || "Could not shift this exam.");
+		} catch (error: unknown) {
+			const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+			toast.error(detail || "Could not shift this exam.");
 		} finally { setActionLoading(false); }
 	};
 	const submitCancel = async () => {
@@ -204,8 +182,9 @@ export function ExamEventDetailModal({
 			await cancelExamEvent(effectiveRunId, { course_id: event.course_id, original_date: originalDate, reason });
 			toast.success("Exam cancelled successfully.");
 			await completeAction();
-		} catch (error: any) {
-			toast.error(error?.response?.data?.detail || "Could not cancel this exam.");
+		} catch (error: unknown) {
+			const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+			toast.error(detail || "Could not cancel this exam.");
 		} finally { setActionLoading(false); }
 	};
 
