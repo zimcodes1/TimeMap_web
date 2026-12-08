@@ -2,7 +2,14 @@ import type { User, UserRole, Department, Faculty, School } from "@/types";
 import { Link } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Edit2, KeyRound, ShieldOff, CheckCircle, Eye, Loader2 } from "lucide-react";
+import {
+	Edit2,
+	KeyRound,
+	ShieldOff,
+	CheckCircle,
+	Eye,
+	Loader2,
+} from "lucide-react";
 import { getAdminLevelRank } from "@/lib/scopeUtils";
 
 interface ActionGuardProps {
@@ -210,7 +217,6 @@ export function buildUsersColumns({
 	activeTab,
 	isFacultyAdmin = false,
 	viewerAdminLevel,
-	viewerScopeId,
 	loggedInRank,
 	selectedUserIds,
 	paginatedUsers,
@@ -260,7 +266,8 @@ export function buildUsersColumns({
 			header: "User / Identity",
 			accessor: (user: User) => {
 				const showLecturerProfileLink =
-					user.role === "lecturer" && !(isFacultyAdmin && activeTab === "lecturer");
+					user.role === "lecturer" &&
+					!(isFacultyAdmin && activeTab === "lecturer");
 
 				// Determine which exam officer badge(s) to show based on the viewer's scope.
 				// A dept admin only sees the badge for their own dept's exam officer.
@@ -272,12 +279,18 @@ export function buildUsersColumns({
 					examOfficerBadge = (
 						<>
 							{user.isFacultyExamOfficer && (
-								<Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">
+								<Badge
+									variant="outline"
+									className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500"
+								>
 									Faculty Exam Officer
 								</Badge>
 							)}
 							{user.isDepartmentExamOfficer && (
-								<Badge variant="outline" className="border-indigo-500/40 bg-indigo-500/10 py-0 text-[10px] font-semibold text-indigo-400">
+								<Badge
+									variant="outline"
+									className="border-indigo-500/40 bg-indigo-500/10 py-0 text-[10px] font-semibold text-indigo-400"
+								>
 									Dept. Exam Officer
 								</Badge>
 							)}
@@ -289,7 +302,10 @@ export function buildUsersColumns({
 					// scope_department matches the viewer's department scope.
 					if (user.isDepartmentExamOfficer) {
 						examOfficerBadge = (
-							<Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">
+							<Badge
+								variant="outline"
+								className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500"
+							>
 								Exam Officer
 							</Badge>
 						);
@@ -303,7 +319,10 @@ export function buildUsersColumns({
 							? "Dept. Exam Officer"
 							: "Exam Officer";
 					examOfficerBadge = (
-						<Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">
+						<Badge
+							variant="outline"
+							className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500"
+						>
 							{label}
 						</Badge>
 					);
@@ -315,10 +334,15 @@ export function buildUsersColumns({
 							{(user.name || "U")[0].toUpperCase()}
 						</div>
 						<div>
-							<div className={`font-semibold text-text-main text-sm flex items-center gap-1.5 ${showLecturerProfileLink ? "group-hover:text-primary transition-colors underline-offset-2 group-hover:underline" : ""}`}>
+							<div
+								className={`font-semibold text-text-main text-sm flex items-center gap-1.5 ${showLecturerProfileLink ? "group-hover:text-primary transition-colors underline-offset-2 group-hover:underline" : ""}`}
+							>
 								<span>{user.name}</span>
 								{user.isDepartmentAdmin && (
-									<Badge variant="outline" className="border-primary/40 bg-primary/10 py-0 text-[10px] font-semibold text-primary">
+									<Badge
+										variant="outline"
+										className="border-primary/40 bg-primary/10 py-0 text-[10px] font-semibold text-primary"
+									>
 										Department Admin
 									</Badge>
 								)}
@@ -347,9 +371,7 @@ export function buildUsersColumns({
 						{identityContent}
 					</Link>
 				) : (
-					<div className="flex items-center gap-3">
-						{identityContent}
-					</div>
+					<div className="flex items-center gap-3">{identityContent}</div>
 				);
 			},
 		},
