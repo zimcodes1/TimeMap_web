@@ -189,6 +189,8 @@ function getUserScopeDisplayName(
 interface BuildColumnsProps {
 	activeTab: UserRole;
 	isFacultyAdmin?: boolean;
+	viewerAdminLevel?: string;
+	viewerScopeId?: string;
 	loggedInRank: number;
 	selectedUserIds: string[];
 	paginatedUsers: User[];
@@ -207,6 +209,8 @@ interface BuildColumnsProps {
 export function buildUsersColumns({
 	activeTab,
 	isFacultyAdmin = false,
+	viewerAdminLevel,
+	viewerScopeId,
 	loggedInRank,
 	selectedUserIds,
 	paginatedUsers,
@@ -257,8 +261,15 @@ export function buildUsersColumns({
 			accessor: (user: User) => {
 				const showLecturerProfileLink =
 					user.role === "lecturer" && !(isFacultyAdmin && activeTab === "lecturer");
-				const examOfficerBadge =
-					isFacultyAdmin && activeTab === "lecturer" ? (
+
+				// Determine which exam officer badge(s) to show based on the viewer's scope.
+				// A dept admin only sees the badge for their own dept's exam officer.
+				// A faculty admin (lecturer tab) sees faculty EO and dept EO badges.
+				// School/higher admins see all exam officer badges with scope labels.
+				let examOfficerBadge: React.ReactNode = null;
+				if (isFacultyAdmin && activeTab === "lecturer") {
+					// Faculty admin lecturer tab — already scoped correctly by the API
+					examOfficerBadge = (
 						<>
 							{user.isFacultyExamOfficer && (
 								<Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">
@@ -271,13 +282,32 @@ export function buildUsersColumns({
 								</Badge>
 							)}
 						</>
-					) : (
-						user.isExamOfficer && (
+					);
+				} else if (viewerAdminLevel === "department") {
+					// Dept admin: only badge the exam officer assigned to THIS department.
+					// isDepartmentExamOfficer is true only when the user's exam officer
+					// scope_department matches the viewer's department scope.
+					if (user.isDepartmentExamOfficer) {
+						examOfficerBadge = (
 							<Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">
 								Exam Officer
 							</Badge>
-						)
+						);
+					}
+					// isFacultyExamOfficer or generic isExamOfficer from a higher scope → no badge for dept admin
+				} else if (user.isExamOfficer) {
+					// School/higher admins: show with scope label when available
+					const label = user.isFacultyExamOfficer
+						? "Faculty Exam Officer"
+						: user.isDepartmentExamOfficer
+							? "Dept. Exam Officer"
+							: "Exam Officer";
+					examOfficerBadge = (
+						<Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 py-0 text-[10px] font-semibold text-amber-500">
+							{label}
+						</Badge>
 					);
+				}
 
 				const identityContent = (
 					<>

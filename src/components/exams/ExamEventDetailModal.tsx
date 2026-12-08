@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
@@ -14,12 +14,15 @@ import {
 	CheckCircle2,
 	Pencil,
 	Ban,
+	AlertCircle,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { cancelExamEvent, shiftExamEvent, type OptimizedExamEvent } from "@/api/main/examOptimizerAPI";
 import { formatTime5 } from "@/utils/examTimeframeGrouping";
+import { getEffectiveExamPeriod } from "@/api/main/semestersAPI";
+import { getVenueAvailabilityAPI } from "@/api/main/venuesAPI";
 
 interface ExamEventDetailModalProps {
 	isOpen: boolean;
@@ -27,7 +30,18 @@ interface ExamEventDetailModalProps {
 	event: OptimizedExamEvent | null;
 	canManage?: boolean;
 	runId?: string | number | null;
+	semesterId?: string | number | null;
 }
+
+// Add minutes to a "HH:MM" or "HH:MM:SS" string, returns "HH:MM:SS"
+function addMinutesToTime(timeStr: string, minutes: number): string {
+	const [h, m] = timeStr.split(":").map(Number);
+	const total = h * 60 + m + minutes;
+	const rh = Math.floor(total / 60) % 24;
+	const rm = total % 60;
+	return `${String(rh).padStart(2, "0")}:${String(rm).padStart(2, "0")}:00`;
+}
+
 
 export function ExamEventDetailModal({
 	isOpen,
@@ -35,25 +49,98 @@ export function ExamEventDetailModal({
 	event,
 	canManage = false,
 	runId,
+	semesterId,
 }: ExamEventDetailModalProps) {
 	const queryClient = useQueryClient();
 	const [shiftOpen, setShiftOpen] = useState(false);
 	const [cancelOpen, setCancelOpen] = useState(false);
 	const [newDate, setNewDate] = useState("");
 	const [newStart, setNewStart] = useState("");
-	const [newEnd, setNewEnd] = useState("");
 	const [reason, setReason] = useState("");
 	const [actionLoading, setActionLoading] = useState(false);
+
+	// Exam period bounds
+	const [examPeriodMin, setExamPeriodMin] = useState<string | null>(null);
+	const [examPeriodMax, setExamPeriodMax] = useState<string | null>(null);
+
+	// Available start slots for the selected date
+	const [slotsLoading, setSlotsLoading] = useState(false);
+	const [availableStarts, setAvailableStarts] = useState<string[]>([]);
+	const [slotsError, setSlotsError] = useState<string | null>(null);
+
 	const today = useMemo(() => {
 		const now = new Date();
 		return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 	}, []);
+
+	// Fetch exam period bounds + initial slots when shift modal opens
+	useEffect(() => {
+		if (!shiftOpen) return;
+		if (semesterId) {
+			getEffectiveExamPeriod(semesterId).then((p) => {
+				setExamPeriodMin(p.effectiveStartDate || null);
+				setExamPeriodMax(p.effectiveEndDate || null);
+			}).catch(() => {
+				setExamPeriodMin(null);
+				setExamPeriodMax(null);
+			});
+		}
+		// Pre-load slots for the event's current date
+		if (event?.date) fetchSlots(event.date);
+	// fetchSlots is stable (useCallback on event); event/semesterId don't change while modal is open
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [shiftOpen]);
+
+	// Fetch available start slots whenever the date changes
+	const fetchSlots = useCallback(async (date: string) => {
+		if (!event || !date) return;
+		const venueIds = event.venues.map((v) => String(v.venue_id)).filter(Boolean);
+		if (!venueIds.length) return;
+		const durationMins = event.duration_minutes;
+
+		setSlotsLoading(true);
+		setSlotsError(null);
+		setAvailableStarts([]);
+
+		try {
+			// Fetch availability for all venues in parallel
+			const results = await Promise.all(
+				venueIds.map((id) => getVenueAvailabilityAPI(id, { date }))
+			);
+
+			// Build a merged set of booked windows across all venues
+			const allBooked = results.flatMap((r) => r.booked_slots || []);
+
+			// Operating window: 08:00 – 18:00, step every 30 min
+			const candidates: string[] = [];
+			for (let h = 8; h < 18; h++) {
+				for (const m of [0, 30]) {
+					const start = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`;
+					const end = addMinutesToTime(start, durationMins);
+					// End must be ≤ 18:00
+					if (end > "18:00:00") break;
+					// Must not overlap any booked slot across any venue
+					const clashes = allBooked.some(
+						(b) => start < b.end && end > b.start
+					);
+					if (!clashes) candidates.push(start);
+				}
+			}
+			setAvailableStarts(candidates);
+		} catch {
+			setSlotsError("Could not load venue availability for this date.");
+		} finally {
+			setSlotsLoading(false);
+		}
+	}, [event]);
+
 	useEffect(() => {
 		if (event) {
 			setNewDate(event.date);
 			setNewStart(event.start_time.slice(0, 5));
-			setNewEnd(event.end_time.slice(0, 5));
 			setReason("");
+			setAvailableStarts([]);
+			setSlotsError(null);
 		}
 	}, [event]);
 	if (!event) return null;
@@ -66,6 +153,30 @@ export function ExamEventDetailModal({
 		(event.date === today && Boolean(event.end_time && event.end_time.slice(0, 8) < currentTimeStr))
 	);
 	const canAct = canManage && Boolean(effectiveRunId) && event.status !== "cancelled" && !isPastExam;
+
+	// Derived end time from fixed duration
+	const newEnd = newStart ? addMinutesToTime(newStart, event.duration_minutes) : "";
+
+	// Date validation
+	const dateTooEarly = Boolean(newDate && newDate < today);
+	const dateBeforeExamPeriod = Boolean(newDate && examPeriodMin && newDate < examPeriodMin);
+	const dateAfterExamPeriod = Boolean(newDate && examPeriodMax && newDate > examPeriodMax);
+	const dateError = dateTooEarly
+		? "Cannot shift to a past date."
+		: dateBeforeExamPeriod
+			? `Date must be on or after the exam period start (${examPeriodMin}).`
+			: dateAfterExamPeriod
+				? `Date must be on or before the exam period end (${examPeriodMax}).`
+				: null;
+
+	// Start time validation
+	const startNotAvailable = Boolean(newStart && availableStarts.length > 0 && !availableStarts.includes(`${newStart}:00`) && !availableStarts.includes(newStart));
+	const startError = startNotAvailable ? "This start time conflicts with an existing booking at one or more exam venues." : null;
+
+	const canSubmitShift = Boolean(
+		newDate && newStart && !dateError && !startError && !slotsLoading && !actionLoading
+	);
+
 	const completeAction = async () => {
 		await queryClient.invalidateQueries({ queryKey: ["scheduling", "exam-optimizer"] });
 		await queryClient.invalidateQueries({ queryKey: ["scheduling", "exam-optimizer-access"] });
@@ -76,7 +187,7 @@ export function ExamEventDetailModal({
 		onClose();
 	};
 	const submitShift = async () => {
-		if (!effectiveRunId || newDate < today || newStart >= newEnd) return;
+		if (!effectiveRunId || !canSubmitShift) return;
 		setActionLoading(true);
 		try {
 			await shiftExamEvent(effectiveRunId, { course_id: event.course_id, original_date: originalDate, new_date: newDate, new_start_time: newStart, new_end_time: newEnd, reason });
@@ -319,11 +430,114 @@ export function ExamEventDetailModal({
 				)}
 			</div>
 		</Modal>
-		<Modal isOpen={shiftOpen} onClose={() => setShiftOpen(false)} title="Shift exam" description={`Reschedule ${event.course_code}. Existing venues will remain unchanged.`} footer={<><Button variant="outline" onClick={() => setShiftOpen(false)}>Back</Button><Button variant="primary" onClick={submitShift} disabled={actionLoading || newDate < today || newStart >= newEnd}>{actionLoading ? "Shifting…" : "Confirm shift"}</Button></>}>
-			<div className="space-y-3">
-				<div className="grid grid-cols-3 gap-3"><Input label="New date" type="date" min={today} value={newDate} onChange={(e) => setNewDate(e.target.value)} /><Input label="Start time" type="time" value={newStart} onChange={(e) => setNewStart(e.target.value)} /><Input label="End time" type="time" value={newEnd} onChange={(e) => setNewEnd(e.target.value)} /></div>
-				<Input label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this exam being shifted?" />
-				{newDate < today && <p className="text-xs text-danger">Choose today or a future date.</p>}{newStart >= newEnd && <p className="text-xs text-danger">End time must be after start time.</p>}
+		<Modal
+			isOpen={shiftOpen}
+			onClose={() => setShiftOpen(false)}
+			title="Shift exam"
+			description={`Reschedule ${event.course_code} (${event.duration_minutes} min). Venues remain unchanged.`}
+			footer={
+				<>
+					<Button variant="outline" onClick={() => setShiftOpen(false)}>Back</Button>
+					<Button variant="primary" onClick={submitShift} disabled={!canSubmitShift}>
+						{actionLoading ? "Shifting…" : "Confirm shift"}
+					</Button>
+				</>
+			}
+		>
+			<div className="space-y-4">
+				{/* Date picker */}
+				<div>
+					<Input
+						label="New date"
+						type="date"
+						min={examPeriodMin || today}
+						max={examPeriodMax || undefined}
+						value={newDate}
+						onChange={(e) => {
+							setNewDate(e.target.value);
+							setNewStart("");
+							if (e.target.value) fetchSlots(e.target.value);
+						}}
+					/>
+					{dateError && (
+						<p className="mt-1.5 flex items-center gap-1.5 text-xs text-danger">
+							<AlertCircle size={12} />{dateError}
+						</p>
+					)}
+				</div>
+
+				{/* Start time — slot picker */}
+				<div>
+					<div className="flex items-center gap-1.5 mb-2">
+						<Clock size={13} className="text-primary" />
+						<Text variant="caption" className="font-semibold text-text-main">Start Time</Text>
+						{newStart && newEnd && (
+							<span className="ml-auto text-[11px] text-primary font-medium">
+								{newStart} → {newEnd.slice(0, 5)} ({event.duration_minutes} min)
+							</span>
+						)}
+					</div>
+
+					{!newDate || dateError ? (
+						<div className="p-3 rounded-xl border border-dashed border-border/60 bg-surface-raised/20 text-center">
+							<Text variant="caption" className="text-text-muted">Select a valid date first.</Text>
+						</div>
+					) : slotsLoading ? (
+						<div className="p-3.5 rounded-xl border border-border bg-surface-raised/20 flex items-center justify-center gap-2 text-text-muted text-xs">
+							<div className="w-3.5 h-3.5 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+							<span>Checking venue availability…</span>
+						</div>
+					) : slotsError ? (
+						<div className="p-3 rounded-xl border border-danger/20 bg-danger/5 text-danger flex items-center gap-2 text-xs">
+							<AlertCircle size={13} /><span>{slotsError}</span>
+						</div>
+					) : availableStarts.length === 0 ? (
+						<div className="p-3 rounded-xl border border-amber-500/20 bg-amber-500/5 text-amber-400 flex items-center gap-2 text-xs">
+							<AlertCircle size={13} />
+							<span>No available slots on this date — all venue windows are fully booked.</span>
+						</div>
+					) : (
+						<div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+							{availableStarts.map((slot) => {
+								const slotHHMM = slot.slice(0, 5);
+								const endHHMM = addMinutesToTime(slot, event.duration_minutes).slice(0, 5);
+								const isSelected = newStart === slotHHMM;
+								return (
+									<button
+										key={slot}
+										type="button"
+										onClick={() => setNewStart(slotHHMM)}
+										className={`p-2 rounded-xl border text-left transition-all ${
+											isSelected
+												? "border-primary bg-primary/10 ring-1 ring-primary"
+												: "border-border bg-surface-raised hover:border-primary/50 hover:bg-surface-raised/80 cursor-pointer"
+										}`}
+									>
+										<div className="flex items-center gap-1 mb-0.5">
+											<Clock size={11} className={isSelected ? "text-primary" : "text-emerald-400"} />
+											<span className={`text-xs font-semibold ${isSelected ? "text-primary" : "text-text-main"}`}>
+												{slotHHMM}
+											</span>
+										</div>
+										<span className="text-[10px] text-text-muted">→ {endHHMM}</span>
+									</button>
+								);
+							})}
+						</div>
+					)}
+					{startError && (
+						<p className="mt-1.5 flex items-center gap-1.5 text-xs text-danger">
+							<AlertCircle size={12} />{startError}
+						</p>
+					)}
+				</div>
+
+				<Input
+					label="Reason (optional)"
+					value={reason}
+					onChange={(e) => setReason(e.target.value)}
+					placeholder="Why is this exam being shifted?"
+				/>
 			</div>
 		</Modal>
 		<Modal isOpen={cancelOpen} onClose={() => setCancelOpen(false)} title="Cancel exam?" description={`This will cancel ${event.course_code} on ${event.date}. Affected users will be notified.`} footer={<><Button variant="outline" onClick={() => setCancelOpen(false)}>Keep exam</Button><Button variant="danger" onClick={submitCancel} disabled={actionLoading}>{actionLoading ? "Cancelling…" : "Confirm cancellation"}</Button></>}>
